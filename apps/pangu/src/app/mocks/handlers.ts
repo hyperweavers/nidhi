@@ -2,7 +2,6 @@ import { delay, http, HttpResponse } from 'msw';
 import { Constants } from '../constants';
 import {
   mockCompanyDetails,
-  mockDashboard,
   mockHistory,
   mockIndexConstituents,
   mockIndexDetails,
@@ -24,14 +23,9 @@ import {
 } from './ipo-data';
 
 export const handlers = [
-  http.get(Constants.api.MARKET_STATUS, async () => {
+  http.get(Constants.api.INDEX_BY_IDS, async () => {
     await delay(50);
     return HttpResponse.json(mockIndexQuotes);
-  }),
-
-  http.post(Constants.api.DASHBOARD, async () => {
-    await delay(50);
-    return HttpResponse.json(mockDashboard);
   }),
 
   http.get(Constants.api.STOCK_QUOTE.split('?')[0], async () => {
@@ -173,9 +167,45 @@ export const handlers = [
     const body = (await request.json()) as {
       pagesize?: number;
       pageno?: number;
+      viewId?: number;
+      queryCondition?: string;
     };
     const pagesize = body.pagesize ?? 20;
     const pageno = body.pageno ?? 1;
+    if (body.viewId === 6916) {
+      const ids =
+        /In\(([^)]+)\)/
+          .exec(body.queryCondition ?? '')?.[1]
+          ?.split(',')
+          .map((id) => id.trim())
+          .filter(Boolean) ?? [];
+      return HttpResponse.json({
+        totalRecords: ids.length,
+        dataList: ids.map((assetId, index) => ({
+          assetId,
+          assetName: `Stock ${assetId}`,
+          assetSymbol: `${assetId}EQ`,
+          assetExchangeId: '50',
+          data: [
+            {
+              keyId: 'lastTradedPrice',
+              value: `${100 + index}`,
+              filterFormatValue: `${100 + index}`,
+            },
+            {
+              keyId: 'closePrice',
+              value: `${90 + index}`,
+              filterFormatValue: `${90 + index}`,
+            },
+            {
+              keyId: 'volume',
+              value: `${1000 + index}`,
+              filterFormatValue: `${1000 + index}`,
+            },
+          ],
+        })),
+      });
+    }
     const totalRecords = 45;
     const start = (pageno - 1) * pagesize;
     const end = Math.min(start + pagesize, totalRecords);
@@ -195,6 +225,16 @@ export const handlers = [
             filterFormatValue: `${100 + n}`,
           },
           {
+            keyId: 'closePrice',
+            value: `${90 + n}`,
+            filterFormatValue: `${90 + n}`,
+          },
+          {
+            keyId: 'volume',
+            value: `${1000 + n}`,
+            filterFormatValue: `${1000 + n}`,
+          },
+          {
             keyId: 'marketCap',
             value: `${1000 + n * 10}`,
             filterFormatValue: `${1000 + n * 10}`,
@@ -210,19 +250,11 @@ export const handlers = [
 ];
 
 export const errorHandlers = [
-  http.get(Constants.api.MARKET_STATUS, async () => {
+  http.get(Constants.api.INDEX_BY_IDS, async () => {
     await delay(50);
     return HttpResponse.json(
       { message: 'Internal Server Error' },
       { status: 500 },
-    );
-  }),
-
-  http.post(Constants.api.DASHBOARD, async () => {
-    await delay(50);
-    return HttpResponse.json(
-      { message: 'Service Unavailable' },
-      { status: 503 },
     );
   }),
 

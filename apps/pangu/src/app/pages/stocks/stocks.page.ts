@@ -173,7 +173,7 @@ export class StocksPage implements OnDestroy {
       });
 
     this.stock$ = toObservable(this.id).pipe(
-      switchMap((id) => marketService.getStock(id, true)),
+      switchMap((id) => marketService.getStock(id)),
       tap((stock) => {
         this.currentStock.set(stock);
 

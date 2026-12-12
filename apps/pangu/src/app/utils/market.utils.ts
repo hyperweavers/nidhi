@@ -13,6 +13,10 @@ export class MarketUtils {
     return Number((value ?? '').replace(/,/g, ''));
   }
 
+  public static normalizeChartSymbol(symbol: string): string {
+    return symbol.trim().toUpperCase().replace(/EQ$/, '');
+  }
+
   public static dateStringToEpoch(date: string): number {
     return new Date(date).getTime();
   }

@@ -529,6 +529,255 @@ describe('DashboardService', () => {
       expect(data[1].value).toBeGreaterThan(0);
     });
 
+    it('should forward-fill missing peer prices and match the card at the final point', async () => {
+      const now = Date.now();
+      const chartDates = [5, 4, 3].map((daysAgo) =>
+        new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Kolkata',
+        }),
+      );
+      const peerChartData: PeerChartData[] = [
+        {
+          symbol: 'RELIANCE',
+          data: [
+            { time: chartDates[0], value: 2700 },
+            { time: chartDates[1], value: 2750 },
+            { time: chartDates[2], value: 2800 },
+          ],
+        },
+        {
+          // TCS is missing the middle date; its first price must carry forward
+          symbol: 'TCS',
+          data: [
+            { time: chartDates[0], value: 3800 },
+            { time: chartDates[2], value: 3900 },
+          ],
+        },
+      ];
+
+      const mockChartService = {
+        getMainIndices: jest.fn().mockReturnValue(of([])),
+        getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          { provide: MarketService, useValue: mockChartService },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(mockPortfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      expect(data.length).toBe(3);
+      const investment = mockPortfolio.investment;
+      // Middle date: RELIANCE peer price, TCS forward-filled from first date
+      const middleExpected =
+        ((15 * 2750 + 8 * 3800 - investment) / investment) * 100;
+      expect(data[1].value).toBeCloseTo(middleExpected, 2);
+      // Final date: live quotes (RELIANCE 2780.5, TCS 3850) instead of peer
+      // prices, so the endpoint equals the portfolio card total percentage
+      const finalExpected =
+        ((mockPortfolio.marketValue - investment) / investment) * 100;
+      expect(data[2].value).toBeCloseTo(finalExpected, 2);
+      expect(data[2].value).toBeCloseTo(
+        mockPortfolio.totalProfitLoss.percentage,
+        2,
+      );
+    });
+
+    it('should match peer symbols regardless of case and EQ suffix', async () => {
+      const now = Date.now();
+      const chartDates = [5, 4].map((daysAgo) =>
+        new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Kolkata',
+        }),
+      );
+      const peerChartData: PeerChartData[] = [
+        {
+          symbol: 'RELIANCEEQ',
+          data: [
+            { time: chartDates[0], value: 2700 },
+            { time: chartDates[1], value: 2750 },
+          ],
+        },
+        {
+          symbol: 'tcs',
+          data: [
+            { time: chartDates[0], value: 3800 },
+            { time: chartDates[1], value: 3850 },
+          ],
+        },
+      ];
+
+      const mockChartService = {
+        getMainIndices: jest.fn().mockReturnValue(of([])),
+        getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          { provide: MarketService, useValue: mockChartService },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(mockPortfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      const investment = mockPortfolio.investment;
+      const firstExpected =
+        ((15 * 2700 + 8 * 3800 - investment) / investment) * 100;
+      expect(data.length).toBe(2);
+      expect(data[0].value).toBeCloseTo(firstExpected, 2);
+    });
+
+    it('should price the final chart point from current holdings state', async () => {
+      const now = Date.now();
+      const chartDates = [5, 3].map((daysAgo) =>
+        new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
+          timeZone: 'Asia/Kolkata',
+        }),
+      );
+      const peerChartData: PeerChartData[] = [
+        {
+          symbol: 'AAA',
+          data: [
+            { time: chartDates[0], value: 120 },
+            { time: chartDates[1], value: 130 },
+          ],
+        },
+        {
+          symbol: 'BBB',
+          data: [
+            { time: chartDates[0], value: 1000 },
+            { time: chartDates[1], value: 1100 },
+          ],
+        },
+      ];
+      const portfolio: Portfolio = {
+        holdings: [
+          {
+            id: 'h1',
+            name: 'AAA Co',
+            scripCode: { nse: 'AAA' },
+            vendorCode: { etm: { primary: 'comp-aaa', chart: 'AAA' } },
+            quote: {
+              nse: {
+                price: 150,
+                change: { direction: Direction.UP, percentage: 0, value: 0 },
+              },
+            },
+            transactions: [
+              {
+                id: 'tx1',
+                type: TransactionType.BUY,
+                date: now - 86400000 * 60,
+                quantity: 10,
+                price: 100,
+              },
+              // Bought after the last peer chart date
+              {
+                id: 'tx2',
+                type: TransactionType.BUY,
+                date: now - 86400000,
+                quantity: 10,
+                price: 200,
+              },
+            ],
+            quantity: 20,
+            investment: 3000,
+            marketValue: 3000,
+          } as Holding,
+          {
+            id: 'h2',
+            name: 'BBB Co',
+            scripCode: { nse: 'BBB' },
+            vendorCode: { etm: { primary: 'comp-bbb', chart: 'BBB' } },
+            quote: undefined,
+            transactions: [
+              {
+                id: 'tx3',
+                type: TransactionType.BUY,
+                date: now - 86400000 * 60,
+                quantity: 5,
+                price: 1000,
+              },
+            ],
+            quantity: 5,
+            investment: 5000,
+            marketValue: 0,
+          } as Holding,
+        ],
+        investment: 8000,
+        marketValue: 3000,
+        dayProfitLoss: { direction: Direction.DOWN, percentage: 0, value: 0 },
+        totalProfitLoss: {
+          direction: Direction.DOWN,
+          percentage: -62.5,
+          value: -5000,
+        },
+        dayAdvance: { percentage: 0, value: 0 },
+        dayDecline: { percentage: 0, value: 0 },
+        totalAdvance: { percentage: 0, value: 0 },
+        totalDecline: { percentage: 0, value: 0 },
+      };
+
+      const mockChartService = {
+        getMainIndices: jest.fn().mockReturnValue(of([])),
+        getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          { provide: MarketService, useValue: mockChartService },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(portfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      expect(data.length).toBe(2);
+      // First point: as-of replay (AAA 10 @ 120, BBB 5 @ 1000, investment 6000)
+      expect(data[0].value).toBeCloseTo(
+        ((10 * 120 + 5 * 1000 - 6000) / 6000) * 100,
+        2,
+      );
+      // Final point: current holdings state matching the card inputs — the
+      // recent AAA buy counts and unquoted BBB contributes investment only
+      expect(data[1].value).toBeCloseTo(((3000 - 8000) / 8000) * 100, 2);
+      expect(data[1].value).toBeCloseTo(
+        portfolio.totalProfitLoss.percentage,
+        2,
+      );
+    });
+
     it('should return empty array when peerChartData is null or undefined', async () => {
       const mockChartService = {
         getMainIndices: jest.fn().mockReturnValue(of([])),
@@ -716,6 +965,60 @@ describe('DashboardService', () => {
         priceMap,
       );
       expect(result).toBe(0);
+    });
+
+    it('should exclude sold-out holding residual from investment after exit', () => {
+      const holdings = [
+        {
+          id: 'h1',
+          name: 'RELIANCE',
+          vendorCode: { etm: { chart: 'RELIANCE' } },
+          transactions: [
+            {
+              id: 'tx1',
+              type: TransactionType.BUY,
+              date: new Date('2024-01-05').getTime(),
+              quantity: 10,
+              price: 2500,
+              charges: 20,
+            },
+          ],
+        } as Holding,
+        {
+          id: 'h2',
+          name: 'EXITED',
+          vendorCode: { etm: { chart: 'EXITED' } },
+          transactions: [
+            {
+              id: 'tx2',
+              type: TransactionType.BUY,
+              date: new Date('2024-01-05').getTime(),
+              quantity: 10,
+              price: 100,
+            },
+            {
+              id: 'tx3',
+              type: TransactionType.SELL,
+              date: new Date('2024-01-10').getTime(),
+              quantity: 10,
+              price: 120,
+            },
+          ],
+        } as Holding,
+      ];
+      const priceMap = new Map<string, number>([['RELIANCE', 2700]]);
+
+      const result = (service as any).calculatePortfolioChangeAtDate(
+        holdings,
+        baseTimestamp,
+        priceMap,
+      );
+
+      // The sold-out holding has quantity 0 and residual investment of -200
+      // at the date; like the portfolio card it stays out of the denominator.
+      const investment = 10 * 2500 + 20;
+      const expectedChange = ((2700 * 10 - investment) / investment) * 100;
+      expect(result).toBeCloseTo(expectedChange, 2);
     });
 
     it('should handle holding with chart code but quantity > 0 (chart code check)', () => {

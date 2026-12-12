@@ -13,6 +13,7 @@ import { ChartData, Period } from '../models/chart';
 import { Index } from '../models/index';
 import { Kpi, KpiCard } from '../models/kpi';
 import { Holding, Portfolio, TransactionType } from '../models/portfolio';
+import { MarketUtils } from '../utils/market.utils';
 import { MarketService } from './core/market.service';
 import { PortfolioService } from './portfolio.service';
 
@@ -56,17 +57,15 @@ export class DashboardService {
                 },
               ]
             : []),
-          ...indices.map(
-            (index): KpiCard => ({
-              id: index.id,
-              title: index.name,
-              value: index.quote?.value,
-              change: index.quote?.change,
-              advance: index.quote?.advance,
-              decline: index.quote?.decline,
-              routeLink: `${Constants.routes.INDICES}/${index.exchange}/${index.id}`,
-            }),
-          ),
+          ...indices.map((index): KpiCard => ({
+            id: index.id,
+            title: index.name,
+            value: index.quote?.value,
+            change: index.quote?.change,
+            advance: index.quote?.advance,
+            decline: index.quote?.decline,
+            routeLink: `${Constants.routes.INDICES}/${index.exchange}/${index.id}`,
+          })),
         ],
       })),
     );
@@ -107,17 +106,42 @@ export class DashboardService {
               })
               .map((dateStr) => new Date(dateStr).getTime());
 
+            // Peer series may miss dates and arrive unsorted; sort each
+            // series once and forward-fill the last known price per date.
+            const series = peerChartData.map((peer) => ({
+              symbol: MarketUtils.normalizeChartSymbol(peer.symbol),
+              points: [...peer.data]
+                .sort(
+                  (a, b) =>
+                    new Date(a.time).getTime() - new Date(b.time).getTime(),
+                )
+                .map((point) => ({
+                  timestamp: new Date(point.time).getTime(),
+                  value: point.value,
+                })),
+            }));
+            const pointers = series.map(() => -1);
+
             // For each date, build price map and calculate portfolio performance
-            return dates.map((dateTimestamp) => {
+            return dates.map((dateTimestamp, dateIndex) => {
               const priceMap = new Map<string, number>();
 
-              // Build price map for this date from peer chart data
-              peerChartData.forEach((peer) => {
-                const dataPoint = peer.data.find(
-                  (point) => new Date(point.time).getTime() === dateTimestamp,
-                );
-                if (dataPoint && dataPoint.value !== undefined) {
-                  priceMap.set(peer.symbol, dataPoint.value);
+              series.forEach((peerSeries, seriesIndex) => {
+                let pointer = pointers[seriesIndex];
+
+                while (
+                  pointer + 1 < peerSeries.points.length &&
+                  peerSeries.points[pointer + 1].timestamp <= dateTimestamp
+                ) {
+                  pointer++;
+                }
+                pointers[seriesIndex] = pointer;
+
+                if (pointer >= 0) {
+                  priceMap.set(
+                    peerSeries.symbol,
+                    peerSeries.points[pointer].value,
+                  );
                 }
               });
 
@@ -125,11 +149,17 @@ export class DashboardService {
                 time: new Date(dateTimestamp).toLocaleDateString('en-CA', {
                   timeZone: 'Asia/Kolkata',
                 }),
-                value: this.calculatePortfolioChangeAtDate(
-                  holdings,
-                  dateTimestamp,
-                  priceMap,
-                ),
+                // The final point uses current holdings state (the same
+                // marketValue/investment inputs as the portfolio card) so
+                // the chart endpoint matches the card by construction.
+                value:
+                  dateIndex === dates.length - 1
+                    ? this.calculateCurrentPortfolioChange(holdings)
+                    : this.calculatePortfolioChangeAtDate(
+                        holdings,
+                        dateTimestamp,
+                        priceMap,
+                      ),
               };
             });
           }),
@@ -184,8 +214,29 @@ export class DashboardService {
   }
 
   /**
+   * Calculate the current portfolio performance change in percentage from
+   * the holdings' current marketValue/investment (the portfolio card inputs).
+   */
+  private calculateCurrentPortfolioChange(holdings: Holding[]): number {
+    let portfolioMarketValue = 0;
+    let portfolioInvestment = 0;
+
+    holdings.forEach((holding) => {
+      if ((holding.quantity || 0) > 0) {
+        portfolioInvestment += holding.investment || 0;
+        portfolioMarketValue += holding.marketValue || 0;
+      }
+    });
+
+    return portfolioInvestment > 0
+      ? ((portfolioMarketValue - portfolioInvestment) / portfolioInvestment) *
+          100
+      : 0;
+  }
+
+  /**
    * Calculate portfolio performance change in percentage at a specific date
-   * Given the price map (symbol -> price on that date)
+   * Given the price map (normalized symbol -> price on that date)
    */
   private calculatePortfolioChangeAtDate(
     holdings: Holding[],
@@ -204,12 +255,15 @@ export class DashboardService {
       if (quantity > 0) {
         const holdingSymbol = holding.vendorCode.etm.chart;
         if (holdingSymbol) {
-          const price = priceMap.get(holdingSymbol) || 0;
+          const price =
+            priceMap.get(MarketUtils.normalizeChartSymbol(holdingSymbol)) || 0;
           portfolioMarketValue += price * quantity;
         }
-      }
 
-      portfolioInvestment += investment;
+        // Match the portfolio card: count investment only while held, so
+        // sold-out holdings drop out of the denominator after their exit.
+        portfolioInvestment += investment;
+      }
     });
 
     return portfolioInvestment > 0

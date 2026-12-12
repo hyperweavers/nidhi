@@ -323,7 +323,7 @@ describe('TransactionDrawerComponent', () => {
       component.selectStock(stockWithoutIsin);
       tick();
 
-      expect(mockMarketService.getStock).toHaveBeenCalledWith('RELIANCE', true);
+      expect(mockMarketService.getStock).toHaveBeenCalledWith('RELIANCE');
       expect(component.selectedStock()).toBeUndefined();
       expect(component.transactionFormError()).toBe(
         'Unable to get the details of the selected stock!',
@@ -355,7 +355,7 @@ describe('TransactionDrawerComponent', () => {
       expect(mockMarketService.searchSecondary).toHaveBeenCalledWith(
         'RELIANCE',
       );
-      expect(mockMarketService.getStock).toHaveBeenCalledWith('RELIANCE', true);
+      expect(mockMarketService.getStock).toHaveBeenCalledWith('RELIANCE');
       expect(component.selectedStock()).toBeDefined();
       expect(component.selectedStock()?.vendorCode.mc.primary).toBe('mc-rel');
       expect(component.name()).toBe('Reliance Industries');

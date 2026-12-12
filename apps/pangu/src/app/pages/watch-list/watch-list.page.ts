@@ -386,7 +386,7 @@ export class WatchListPage implements AfterViewInit {
     for (const stock of selected) {
       try {
         const enriched = await firstValueFrom(
-          this.marketService.getStock(stock.vendorCode.etm.primary, true),
+          this.marketService.getStock(stock.vendorCode.etm.primary),
         );
 
         if (enriched?.scripCode?.isin) {

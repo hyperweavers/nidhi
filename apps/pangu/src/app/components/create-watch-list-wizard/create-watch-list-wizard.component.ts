@@ -200,7 +200,7 @@ export class CreateWatchListWizardComponent {
     for (const stock of this.selectedStocks()) {
       try {
         const enriched = await firstValueFrom(
-          this.marketService.getStock(stock.vendorCode.etm.primary, true),
+          this.marketService.getStock(stock.vendorCode.etm.primary),
         );
 
         if (enriched?.scripCode?.isin) {

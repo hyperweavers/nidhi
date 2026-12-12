@@ -45,14 +45,14 @@ export class PortfolioService {
 
           return marketStocks$.pipe(
             map((marketStocks: Stock[]): Portfolio => {
-              const holdings = marketStocks.map((marketStock): Holding => {
-                const storageStock = storageStocks.find(
-                  (storageStock) =>
-                    storageStock.vendorCode?.etm?.primary ===
-                    marketStock.vendorCode.etm.primary,
+              const holdings = storageStocks.map((storageStock): Holding => {
+                const marketStock = marketStocks.find(
+                  (candidate) =>
+                    candidate.vendorCode.etm.primary ===
+                    storageStock.vendorCode?.etm?.primary,
                 );
                 const quantity =
-                  storageStock?.transactions?.reduce(
+                  storageStock.transactions?.reduce(
                     (a, v) =>
                       v.type === TransactionType.BUY
                         ? a + v.quantity
@@ -60,7 +60,7 @@ export class PortfolioService {
                     0,
                   ) || 0;
                 const investment =
-                  storageStock?.transactions?.reduce(
+                  storageStock.transactions?.reduce(
                     (a, v) =>
                       v.type === TransactionType.BUY
                         ? a + v.quantity * v.price + (v.charges || 0)
@@ -68,29 +68,32 @@ export class PortfolioService {
                     0,
                   ) || 0;
                 const averagePrice = investment / quantity || 0;
-                const totalProfitLossValue = marketStock.quote?.nse
-                  ? (marketStock.quote.nse.price - averagePrice) * quantity
+                const quote = marketStock?.quote?.nse;
+                const totalProfitLossValue = quote
+                  ? (quote.price - averagePrice) * quantity
                   : 0;
                 const totalProfitLossPercentage =
                   (totalProfitLossValue / investment) * 100 || 0;
 
                 return {
-                  ...marketStock,
-                  details: storageStock?.details ?? marketStock.details,
-                  id: storageStock?.id || uuid(),
-                  transactions: storageStock?.transactions || [],
+                  ...(marketStock ?? storageStock),
+                  details: storageStock.details ?? marketStock?.details,
+                  id: storageStock.id || uuid(),
+                  transactions: storageStock.transactions || [],
                   quantity,
                   averagePrice,
                   investment,
-                  marketValue: marketStock.quote?.nse
-                    ? marketStock.quote.nse.price * quantity
-                    : 0,
-                  totalProfitLoss: {
-                    direction:
-                      totalProfitLossValue >= 0 ? Direction.UP : Direction.DOWN,
-                    percentage: totalProfitLossPercentage,
-                    value: totalProfitLossValue,
-                  },
+                  marketValue: quote ? quote.price * quantity : 0,
+                  totalProfitLoss: quote
+                    ? {
+                        direction:
+                          totalProfitLossValue >= 0
+                            ? Direction.UP
+                            : Direction.DOWN,
+                        percentage: totalProfitLossPercentage,
+                        value: totalProfitLossValue,
+                      }
+                    : undefined,
                 };
               });
 
@@ -103,35 +106,37 @@ export class PortfolioService {
               let totalAdvanceValue = 0;
               let totalDeclineValue = 0;
 
-              holdings.map((holding) => {
-                const totalValue =
-                  holding.quote?.nse && holding.quantity
-                    ? holding.quote.nse.price * holding.quantity
-                    : 0;
+              holdings.forEach((holding) => {
+                const quantity = holding.quantity || 0;
+                const isActive = quantity > 0;
+                const quote = holding.quote?.nse;
 
-                investment += holding.investment || 0;
-                marketValue += totalValue;
-
-                dayProfitLossValue +=
-                  holding.quote?.nse && holding.quantity
-                    ? holding.quote.nse.change.value * holding.quantity
-                    : 0;
-
-                previousMarketValue +=
-                  holding.quote?.nse?.close && holding.quantity
-                    ? holding.quote.nse.close * holding.quantity
-                    : 0;
-
-                if (holding.quote?.nse?.change?.direction === Direction.UP) {
-                  dayAdvanceValue++;
-                } else {
-                  dayDeclineValue++;
+                if (isActive) {
+                  investment += holding.investment || 0;
                 }
 
-                if (holding.totalProfitLoss?.direction === Direction.UP) {
-                  totalAdvanceValue++;
-                } else {
-                  totalDeclineValue++;
+                if (quote && quantity) {
+                  marketValue += quote.price * quantity;
+                  dayProfitLossValue += quote.change.value * quantity;
+                }
+
+                previousMarketValue +=
+                  quote?.close && quantity ? quote.close * quantity : 0;
+
+                if (isActive && quote) {
+                  if (quote.change.direction === Direction.UP) {
+                    dayAdvanceValue++;
+                  } else {
+                    dayDeclineValue++;
+                  }
+                }
+
+                if (isActive && quote && holding.totalProfitLoss) {
+                  if (holding.totalProfitLoss.direction === Direction.UP) {
+                    totalAdvanceValue++;
+                  } else {
+                    totalDeclineValue++;
+                  }
                 }
               });
 
@@ -140,14 +145,16 @@ export class PortfolioService {
               const totalProfitLossValue = marketValue - investment;
               const totalProfitLossPercentage =
                 (totalProfitLossValue / investment) * 100 || 0;
+              const dayCount = dayAdvanceValue + dayDeclineValue;
+              const totalCount = totalAdvanceValue + totalDeclineValue;
               const dayAdvancePercentage =
-                (dayAdvanceValue / holdings.length) * 100 || 0;
+                (dayAdvanceValue / dayCount) * 100 || 0;
               const dayDeclinePercentage =
-                (dayDeclineValue / holdings.length) * 100 || 0;
+                (dayDeclineValue / dayCount) * 100 || 0;
               const totalAdvancePercentage =
-                (totalAdvanceValue / holdings.length) * 100 || 0;
+                (totalAdvanceValue / totalCount) * 100 || 0;
               const totalDeclinePercentage =
-                (totalDeclineValue / holdings.length) * 100 || 0;
+                (totalDeclineValue / totalCount) * 100 || 0;
 
               return {
                 holdings,
@@ -204,7 +211,7 @@ export class PortfolioService {
 
     const missing = holdings.filter(
       (h) =>
-        h.vendorCode.etm.primary &&
+        h.vendorCode?.etm?.primary &&
         !h.details?.sector?.name &&
         !h.details?.industry?.name &&
         !h.details?.marketCapType,
@@ -219,7 +226,7 @@ export class PortfolioService {
     from(missing)
       .pipe(
         concatMap((holding) =>
-          this.marketService.getStock(holding.vendorCode.etm.primary, true),
+          this.marketService.getStock(holding.vendorCode.etm.primary),
         ),
         tap((stock) => {
           if (

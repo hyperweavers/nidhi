@@ -22,9 +22,7 @@ export const Constants = {
     GLOSSARY: 'glossary',
   },
   api: {
-    MARKET_STATUS: 'https://etapi.indiatimes.com/et-screener/index-byid',
-    DASHBOARD:
-      'https://mobilelivefeeds.indiatimes.com/ETMobileApps/mobile/dashboard',
+    INDEX_BY_IDS: 'https://etapi.indiatimes.com/et-screener/index-byid',
     STOCK_SEARCH:
       'https://etsearch.indiatimes.com/etspeeds/etsearchMdata.ep?matchCompanyName=true&ticker=',
     STOCK_SEARCH_SECONDARY:

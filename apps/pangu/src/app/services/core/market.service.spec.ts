@@ -11,10 +11,13 @@ import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { LOGGER } from '@nidhi/shared-logger';
 import { BehaviorSubject, take } from 'rxjs';
 
+import {
+  SCREENER_QUOTES_ID,
+  SCREENER_QUOTES_VIEW_ID,
+} from '../../adapters/market.adapter';
 import { Constants } from '../../constants';
 import {
   mockCompanyDetails,
-  mockDashboard,
   mockHistory,
   mockIndexConstituents,
   mockIndexDetails,
@@ -25,7 +28,7 @@ import {
   mockStockPeerChart,
 } from '../../mocks/data';
 import { ChartCategory, Period } from '../../models/chart';
-import { ExchangeName, Status } from '../../models/market';
+import { Direction, ExchangeName, Status } from '../../models/market';
 import { ColorScheme, RefreshInterval, Theme } from '../../models/settings';
 import { MarketService } from './market.service';
 import { SettingsService } from './settings.service';
@@ -87,7 +90,7 @@ describe('MarketService', () => {
         status = s;
       });
       tick();
-      const req = httpMock.expectOne(Constants.api.MARKET_STATUS);
+      const req = httpMock.expectOne(Constants.api.INDEX_BY_IDS);
       req.flush(mockIndexQuotes);
       tick();
       expect(status).toBeTruthy();
@@ -99,7 +102,7 @@ describe('MarketService', () => {
   });
 
   describe('getStock', () => {
-    it('should return stock from dashboard', fakeAsync(() => {
+    it('should return full stock details from stock quote API', fakeAsync(() => {
       let result: any;
       service
         .getStock('comp-123')
@@ -108,49 +111,14 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
-      tick();
-      httpMock.expectOne(Constants.api.DASHBOARD).flush(mockDashboard);
-      tick();
-      expect(result).toBeTruthy();
-      expect(result.name).toBe('Reliance Industries Ltd.');
-      expect(result.scripCode.nse).toBe('RELIANCE');
-    }));
-
-    it('should return null for unknown code', fakeAsync(() => {
-      let result: any;
-      service
-        .getStock('unknown')
-        .pipe(take(1))
-        .subscribe((s) => {
-          result = s;
-        });
-      tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
-      tick();
-      httpMock
-        .expectOne(Constants.api.DASHBOARD)
-        .flush({ companies: [], indices: [] });
-      tick();
-      expect(result).toBeNull();
-    }));
-
-    it('should return full details with complete flag', fakeAsync(() => {
-      let result: any;
-      service
-        .getStock('comp-123', true)
-        .pipe(take(1))
-        .subscribe((s) => {
-          result = s;
-        });
-      tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.STOCK_QUOTE + 'comp-123')
         .flush(mockCompanyDetails);
       tick();
       expect(result).toBeTruthy();
+      expect(result.name).toBe('Reliance Industries Ltd.');
       expect(result.details?.sector?.name).toBe('Oil & Gas');
       expect(result.details?.marketCapType).toBe('Large Cap');
     }));
@@ -169,11 +137,27 @@ describe('MarketService', () => {
       expect(mockLogger.error).toHaveBeenCalledWith(
         'getStock called without a stock code!',
       );
-      httpMock.expectNone(Constants.api.DASHBOARD);
+      httpMock.expectNone(Constants.api.INDEX_BY_IDS);
     }));
   });
 
   describe('getStocks', () => {
+    const makeScreenerRow = (
+      assetId: string,
+      fields: Record<string, string>,
+      overrides: { assetName?: string; assetSymbol?: string } = {},
+    ) => ({
+      assetId,
+      assetName: overrides.assetName ?? 'Reliance Industries Ltd.',
+      assetSymbol: overrides.assetSymbol ?? 'RELIANCEEQ',
+      assetExchangeId: '50',
+      data: Object.entries(fields).map(([keyId, value]) => ({
+        keyId,
+        value,
+        filterFormatValue: value,
+      })),
+    });
+
     it('should return empty array without an HTTP call when all codes are empty', fakeAsync(() => {
       let result: any;
       service
@@ -188,7 +172,7 @@ describe('MarketService', () => {
       expect(mockLogger.error).toHaveBeenCalledWith(
         'getStocks called without any stock codes!',
       );
-      httpMock.expectNone(Constants.api.DASHBOARD);
+      httpMock.expectNone(Constants.api.SCREENER);
     }));
 
     it('should filter out empty codes before querying', fakeAsync(() => {
@@ -200,32 +184,96 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
-      const req = httpMock.expectOne(Constants.api.DASHBOARD);
-      expect(req.request.body.companies).toEqual([{ id: 'comp-123' }]);
-      req.flush(mockDashboard);
+      const req = httpMock.expectOne(Constants.api.SCREENER);
+      expect(req.request.body).toMatchObject({
+        viewId: SCREENER_QUOTES_VIEW_ID,
+        screenerId: SCREENER_QUOTES_ID,
+        pageno: 1,
+        pagesize: 1,
+        queryCondition: 'Company ID In(comp-123)',
+      });
+      req.flush({
+        totalRecords: 1,
+        dataList: [
+          makeScreenerRow('comp-123', {
+            lastTradedPrice: '2,780.50',
+            closePrice: '2,745.50',
+            volume: '15,00,000',
+          }),
+        ],
+      });
       tick();
       expect(result.length).toBe(1);
     }));
     it('should return mapped stocks for given codes', fakeAsync(() => {
       let result: any;
       service
-        .getStocks(['comp-123'])
+        .getStocks(['comp-123', '12989'])
         .pipe(take(1))
         .subscribe((s) => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
-      httpMock.expectOne(Constants.api.DASHBOARD).flush(mockDashboard);
+      const req = httpMock.expectOne(Constants.api.SCREENER);
+      expect(req.request.body.pagesize).toBe(2);
+      expect(req.request.body.queryCondition).toBe(
+        'Company ID In(comp-123, 12989)',
+      );
+      req.flush({
+        totalRecords: 2,
+        dataList: [
+          makeScreenerRow('comp-123', {
+            lastTradedPrice: '2,780.50',
+            closePrice: '2,745.50',
+            volume: '15,00,000',
+          }),
+          makeScreenerRow(
+            '12989',
+            {
+              lastTradedPrice: '545.50',
+              closePrice: '544.25',
+              volume: '47,079',
+            },
+            {
+              assetName: 'JK Lakshmi Cement Ltd.',
+              assetSymbol: 'JKLAKSHMIEQ',
+            },
+          ),
+        ],
+      });
       tick();
-      expect(result.length).toBe(1);
-      expect(result[0].quote?.nse?.price).toBe(2780.5);
+      expect(result.length).toBe(2);
+
+      const reliance = result.find(
+        (s: any) => s.vendorCode.etm.primary === 'comp-123',
+      );
+      expect(reliance.name).toBe('Reliance Industries Ltd.');
+      expect(reliance.scripCode.nse).toBe('RELIANCE');
+      expect(reliance.vendorCode.etm.chart).toBe('RELIANCEEQ');
+      expect(reliance.quote.nse.price).toBe(2780.5);
+      expect(reliance.quote.nse.close).toBe(2745.5);
+      expect(reliance.quote.nse.change.value).toBeCloseTo(35);
+      expect(reliance.quote.nse.change.percentage).toBeCloseTo(
+        (35 / 2745.5) * 100,
+      );
+      expect(reliance.quote.nse.change.direction).toBe(Direction.UP);
+      expect(reliance.quote.nse.volume).toBe(1500000);
+
+      const jkLakshmi = result.find(
+        (s: any) => s.vendorCode.etm.primary === '12989',
+      );
+      expect(jkLakshmi.scripCode.nse).toBe('JKLAKSHMI');
+      expect(jkLakshmi.quote.nse.change.value).toBeCloseTo(1.25);
+      expect(jkLakshmi.quote.nse.change.percentage).toBeCloseTo(
+        (1.25 / 544.25) * 100,
+      );
     }));
 
-    it('should return empty array when dashboard has no companies', fakeAsync(() => {
+    it('should return empty array when screener returns no rows', fakeAsync(() => {
       let result: any;
       service
         .getStocks(['comp-123'])
@@ -234,18 +282,102 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
-        .expectOne(Constants.api.DASHBOARD)
-        .flush({ companies: [], indices: [] });
+        .expectOne(Constants.api.SCREENER)
+        .flush({ totalRecords: 0, dataList: [] });
       tick();
       expect(result).toEqual([]);
+    }));
+
+    it('should return empty array when screener request errors', fakeAsync(() => {
+      let result: any;
+      service
+        .getStocks(['comp-123'])
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
+      tick();
+      httpMock
+        .expectOne(Constants.api.SCREENER)
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      tick();
+      expect(result).toEqual([]);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to fetch stocks from screener API'),
+      );
+    }));
+
+    it('should return only the rows returned when screener drops unknown codes', fakeAsync(() => {
+      let result: any;
+      service
+        .getStocks(['16224', '999999999'])
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
+      tick();
+      httpMock.expectOne(Constants.api.SCREENER).flush({
+        totalRecords: 1,
+        dataList: [
+          makeScreenerRow(
+            '16224',
+            {
+              lastTradedPrice: '415.00',
+              closePrice: '405.05',
+              volume: '20,13,766',
+            },
+            {
+              assetName: 'Jubilant Foodworks Ltd.',
+              assetSymbol: 'JUBLFOODEQ',
+            },
+          ),
+        ],
+      });
+      tick();
+      expect(result.length).toBe(1);
+      expect(result[0].vendorCode.etm.primary).toBe('16224');
+      expect(result[0].quote.nse.change.value).toBeCloseTo(9.95);
+      expect(result[0].quote.nse.volume).toBe(2013766);
+    }));
+
+    it('should map stocks without closePrice with zero change', fakeAsync(() => {
+      let result: any;
+      service
+        .getStocks(['comp-123'])
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
+      tick();
+      httpMock.expectOne(Constants.api.SCREENER).flush({
+        totalRecords: 1,
+        dataList: [
+          makeScreenerRow('comp-123', {
+            lastTradedPrice: '2,780.50',
+            volume: '15,00,000',
+          }),
+        ],
+      });
+      tick();
+      expect(result.length).toBe(1);
+      expect(result[0].quote.nse.price).toBe(2780.5);
+      expect(result[0].quote.nse.close).toBeUndefined();
+      expect(result[0].quote.nse.change.value).toBe(0);
+      expect(result[0].quote.nse.change.percentage).toBe(0);
     }));
   });
 
   describe('getIndex', () => {
-    it('should return index from dashboard', fakeAsync(() => {
+    it('should return index from index-byid API', fakeAsync(() => {
       let result: any;
       service
         .getIndex('2369', ExchangeName.NSE)
@@ -254,12 +386,18 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
-      httpMock.expectOne(Constants.api.DASHBOARD).flush(mockDashboard);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS + '?indexids=2369').flush({
+        ...mockIndexQuotes,
+        indicesList: mockIndexQuotes.indicesList.filter(
+          (index) => index.indexId === '2369',
+        ),
+      });
       tick();
       expect(result).toBeTruthy();
       expect(result.name).toBe('Nifty 50');
+      expect(result.quote.value).toBe(22000);
     }));
 
     it('should return full details with complete flag', fakeAsync(() => {
@@ -271,7 +409,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.INDEX_QUOTE + '2369')
@@ -297,9 +435,15 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
-      httpMock.expectOne(Constants.api.DASHBOARD).flush(mockDashboard);
+      const req = httpMock.expectOne((r) =>
+        r.url.startsWith(Constants.api.INDEX_BY_IDS),
+      );
+      expect(
+        new URL(req.request.urlWithParams).searchParams.get('indexids'),
+      ).toBe('2369,2365');
+      req.flush(mockIndexQuotes);
       tick();
       expect(result.length).toBe(2);
       expect(result.some((i: any) => i.name.includes('Nifty'))).toBe(true);
@@ -317,23 +461,55 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
-      const dashboardReq = httpMock.expectOne(
-        (req) => req.url === Constants.api.DASHBOARD,
-      );
-      const requestedIds =
-        dashboardReq.request.body?.indices?.map((i: any) => i.id) ?? [];
-      const filteredIndices = (mockDashboard as any).indices.filter(
-        (idx: any) => requestedIds.includes(idx.indexid),
-      );
-      dashboardReq.flush({ ...mockDashboard, indices: filteredIndices });
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS + '?indexids=2369').flush({
+        ...mockIndexQuotes,
+        indicesList: mockIndexQuotes.indicesList.filter(
+          (index) => index.indexId === '2369',
+        ),
+      });
       tick();
       expect(result.length).toBe(1);
+      expect(result[0].id).toBe('2369');
+      expect(result[0].name).toBe('Nifty 50');
+      expect(result[0].exchange).toBe(ExchangeName.NSE);
       expect(result[0].quote?.value).toBe(22000);
+      expect(result[0].quote?.change.percentage).toBe(0.5);
+      expect(result[0].quote?.change.value).toBe(100);
+      expect(result[0].quote?.change.direction).toBe(Direction.UP);
+      expect(result[0].quote?.advance).toEqual({ percentage: 70, value: 35 });
+      expect(result[0].quote?.decline).toEqual({ percentage: 30, value: 15 });
+      expect(result[0].quote?.fiftyTwoWeekHigh).toBe(23000);
+      expect(result[0].quote?.fiftyTwoWeekLow).toBe(20000);
+      expect(result[0].performance?.monthly.percentage).toBe(2.5);
+      expect(result[0].performance?.yearly.one.value).toBe(600);
     }));
 
-    it('should return empty array when dashboard has no indices', fakeAsync(() => {
+    it('should map BSE exchange from index-byid response', fakeAsync(() => {
+      let result: any;
+      service
+        .getIndices(['2365'])
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS + '?indexids=2365').flush({
+        ...mockIndexQuotes,
+        indicesList: mockIndexQuotes.indicesList.filter(
+          (index) => index.indexId === '2365',
+        ),
+      });
+      tick();
+      expect(result.length).toBe(1);
+      expect(result[0].exchange).toBe(ExchangeName.BSE);
+      expect(result[0].name).toBe('BSE Sensex');
+    }));
+
+    it('should return empty array when index-byid returns no indices', fakeAsync(() => {
       let result: any;
       service
         .getIndices(['2369'])
@@ -342,13 +518,34 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
-        .expectOne(Constants.api.DASHBOARD)
-        .flush({ companies: [], indices: [] });
+        .expectOne(Constants.api.INDEX_BY_IDS + '?indexids=2369')
+        .flush({ ...mockIndexQuotes, indicesList: [] });
       tick();
       expect(result).toEqual([]);
+    }));
+
+    it('should return empty array when index-byid request errors', fakeAsync(() => {
+      let result: any;
+      service
+        .getIndices(['2369'])
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      tick();
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
+      tick();
+      httpMock
+        .expectOne(Constants.api.INDEX_BY_IDS + '?indexids=2369')
+        .flush({}, { status: 503, statusText: 'Service Unavailable' });
+      tick();
+      expect(result).toEqual([]);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Failed to fetch indices'),
+      );
     }));
   });
 
@@ -483,7 +680,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne((req) => req.url.includes('intra'))
@@ -513,7 +710,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne((req) => req.url.includes('intra'))
@@ -531,7 +728,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock.expectOne((req) => req.url.includes('intra')).flush({ s: 'ok' });
       tick();
@@ -547,7 +744,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne((req) => req.url.includes('intra'))
@@ -808,7 +1005,7 @@ describe('MarketService', () => {
     }));
   });
 
-  describe('getStock with complete flag (getStockDetails)', () => {
+  describe('getStock details mapping', () => {
     it('should handle nseScripCode without EQ suffix', fakeAsync(() => {
       let result: any;
       const detailsNoEq = {
@@ -816,13 +1013,13 @@ describe('MarketService', () => {
         nseScripCode: 'RELIANCE',
       };
       service
-        .getStock('comp-123', true)
+        .getStock('comp-123')
         .pipe(take(1))
         .subscribe((s) => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.STOCK_QUOTE + 'comp-123')
@@ -845,13 +1042,13 @@ describe('MarketService', () => {
         },
       };
       service
-        .getStock('comp-123', true)
+        .getStock('comp-123')
         .pipe(take(1))
         .subscribe((s) => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.STOCK_QUOTE + 'comp-123')
@@ -871,13 +1068,13 @@ describe('MarketService', () => {
         bse: undefined,
       };
       service
-        .getStock('comp-123', true)
+        .getStock('comp-123')
         .pipe(take(1))
         .subscribe((s) => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.STOCK_QUOTE + 'comp-123')
@@ -910,7 +1107,7 @@ describe('MarketService', () => {
           result = s;
         });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       httpMock
         .expectOne(Constants.api.INDEX_QUOTE + '2369')
@@ -932,7 +1129,7 @@ describe('MarketService', () => {
         status = s;
       });
       tick();
-      const req = httpMock.expectOne(Constants.api.MARKET_STATUS);
+      const req = httpMock.expectOne(Constants.api.INDEX_BY_IDS);
       req.flush({
         ...mockIndexQuotes,
         marketStatusDto: {
@@ -950,12 +1147,12 @@ describe('MarketService', () => {
         callCount++;
       });
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       const before = callCount;
       service.refresh();
       tick();
-      httpMock.expectOne(Constants.api.MARKET_STATUS).flush(mockIndexQuotes);
+      httpMock.expectOne(Constants.api.INDEX_BY_IDS).flush(mockIndexQuotes);
       tick();
       expect(callCount).toBeGreaterThan(before);
     }));
