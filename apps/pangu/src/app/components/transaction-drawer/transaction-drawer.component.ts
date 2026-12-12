@@ -184,7 +184,7 @@ export class TransactionDrawerComponent implements AfterViewInit {
   public selectStock(stock: Stock | Holding): void {
     if (!stock.scripCode.isin) {
       this.marketService
-        .getStock(stock.vendorCode.etm.primary, true)
+        .getStock(stock.vendorCode.etm.primary)
         .pipe(
           switchMap((stockDetails) => {
             if (

@@ -493,7 +493,7 @@ describe('PortfolioService', () => {
       expect(portfolio.totalDecline.value).toBe(0);
     });
 
-    it('handles storageStock with no matching marketStock gracefully', async () => {
+    it('keeps storage holding visible when no market stock matches (left join)', async () => {
       const sHolding = storageHolding({
         vendorCode: { etm: { primary: 'comp-rel', chart: 'RELIANCE' } },
         transactions: [
@@ -518,18 +518,22 @@ describe('PortfolioService', () => {
         service.portfolio$.pipe(timeout(3000)),
       );
 
-      // No matching storageStock → id falls back to uuid, transactions = [], quantity = 0
+      // No matching market stock → holding built from storage, live fields absent
       expect(portfolio.holdings.length).toBe(1);
-      expect(portfolio.holdings[0].id).toBe('mock-uuid');
-      expect(portfolio.holdings[0].transactions).toEqual([]);
-      expect(portfolio.holdings[0].quantity).toBe(0);
-      expect(portfolio.holdings[0].investment).toBe(0);
-      expect(portfolio.holdings[0].averagePrice).toBe(0);
+      expect(portfolio.holdings[0].id).toBe('stored-1');
+      expect(portfolio.holdings[0].name).toBe('Reliance Industries Ltd.');
+      expect(portfolio.holdings[0].quantity).toBe(10);
+      expect(portfolio.holdings[0].investment).toBe(1010);
+      expect(portfolio.holdings[0].averagePrice).toBe(101);
       expect(portfolio.holdings[0].marketValue).toBe(0);
-      expect(portfolio.holdings[0].totalProfitLoss!.value).toBe(0);
-      expect(portfolio.holdings[0].totalProfitLoss!.direction).toBe(
-        Direction.UP,
-      );
+      expect(portfolio.holdings[0].quote).toBeUndefined();
+      expect(portfolio.holdings[0].totalProfitLoss).toBeUndefined();
+      // Unquoted holding is excluded from tallies but its investment still counts
+      expect(portfolio.investment).toBe(1010);
+      expect(portfolio.dayAdvance.value).toBe(0);
+      expect(portfolio.dayDecline.value).toBe(0);
+      expect(portfolio.totalAdvance.value).toBe(0);
+      expect(portfolio.totalDecline.value).toBe(0);
     });
 
     it('handles percentage calculations when investment is 0 (division by zero → 0)', async () => {
@@ -582,15 +586,95 @@ describe('PortfolioService', () => {
         service.portfolio$.pipe(timeout(3000)),
       );
 
-      // No quote → marketValue=0, totalProfitLossValue=0
-      // Day P&L: no quote → change undefined → goes to else block → decline
+      // No quote → marketValue=0 and no totalProfitLoss;
+      // unquoted holdings are excluded from advance/decline tallies
       expect(portfolio.holdings[0].marketValue).toBe(0);
-      expect(portfolio.holdings[0].totalProfitLoss!.value).toBe(0);
-      expect(portfolio.holdings[0].totalProfitLoss!.direction).toBe(
-        Direction.UP,
-      );
+      expect(portfolio.holdings[0].totalProfitLoss).toBeUndefined();
       expect(portfolio.dayAdvance.value).toBe(0);
-      expect(portfolio.dayDecline.value).toBe(1);
+      expect(portfolio.dayDecline.value).toBe(0);
+      expect(portfolio.totalAdvance.value).toBe(0);
+      expect(portfolio.totalDecline.value).toBe(0);
+    });
+
+    it('excludes past (quantity 0) holdings from tallies, denominators and investment', async () => {
+      const activeHolding = storageHolding({
+        id: 'stored-1',
+        vendorCode: { etm: { primary: 'comp-rel', chart: 'RELIANCE' } },
+        transactions: [
+          {
+            id: 'tx1',
+            type: TransactionType.BUY,
+            date: 1000,
+            quantity: 10,
+            price: 100,
+            charges: 10,
+          },
+        ],
+      });
+      const pastHolding = storageHolding({
+        id: 'stored-2',
+        name: 'Exited Co',
+        vendorCode: { etm: { primary: 'comp-exit', chart: 'EXIT' } },
+        transactions: [
+          {
+            id: 'tx2',
+            type: TransactionType.BUY,
+            date: 1000,
+            quantity: 10,
+            price: 100,
+          },
+          {
+            id: 'tx3',
+            type: TransactionType.SELL,
+            date: 2000,
+            quantity: 10,
+            price: 120,
+          },
+        ],
+      });
+      const activeQuote = marketStock({
+        vendorCode: { etm: { primary: 'comp-rel', chart: 'RELIANCE' } },
+        quote: {
+          nse: {
+            price: 120,
+            change: { direction: Direction.UP, percentage: 5, value: 10 },
+            close: 110,
+          },
+        },
+      });
+      const pastQuote = marketStock({
+        name: 'Exited Co',
+        vendorCode: { etm: { primary: 'comp-exit', chart: 'EXIT' } },
+        quote: {
+          nse: {
+            price: 90,
+            change: { direction: Direction.DOWN, percentage: -5, value: -10 },
+            close: 100,
+          },
+        },
+      });
+
+      setup([activeHolding, pastHolding], [activeQuote, pastQuote]);
+
+      const portfolio = await firstValueFrom(
+        service.portfolio$.pipe(timeout(3000)),
+      );
+
+      // Past holding remains in the array but contributes to nothing
+      expect(portfolio.holdings.length).toBe(2);
+      expect(portfolio.holdings[1].quantity).toBe(0);
+      // Investment = active only (1010), past residual (-200) excluded
+      expect(portfolio.investment).toBe(1010);
+      expect(portfolio.marketValue).toBe(1200);
+      // Only the active holding is tallied; percentages use counted base (1)
+      expect(portfolio.dayAdvance.value).toBe(1);
+      expect(portfolio.dayDecline.value).toBe(0);
+      expect(portfolio.dayAdvance.percentage).toBe(100);
+      expect(portfolio.dayDecline.percentage).toBe(0);
+      expect(portfolio.totalAdvance.value).toBe(1);
+      expect(portfolio.totalDecline.value).toBe(0);
+      expect(portfolio.totalAdvance.percentage).toBe(100);
+      expect(portfolio.totalDecline.percentage).toBe(0);
     });
   });
 
@@ -692,8 +776,8 @@ describe('PortfolioService', () => {
       (service as any).enrichMissingDetails([missing1, missing2]);
 
       expect(marketService.getStock).toHaveBeenCalledTimes(2);
-      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel', true);
-      expect(marketService.getStock).toHaveBeenCalledWith('comp-tcs', true);
+      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel');
+      expect(marketService.getStock).toHaveBeenCalledWith('comp-tcs');
     });
 
     it('updates Dexie when stock has only industry name (exercises second || branch)', async () => {
@@ -818,7 +902,7 @@ describe('PortfolioService', () => {
       (service as any).enrichMissingDetails([holdingMissing]);
 
       // getStock was called
-      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel', true);
+      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel');
       // db.where should NOT be called since stock is null
       expect(db.stocks.where).not.toHaveBeenCalled();
     });
@@ -894,7 +978,7 @@ describe('PortfolioService', () => {
       (service as any).enrichMissingDetails([holdingMissing]);
 
       // getStock called, but stock.scripCode.isin is undefined → guard fails → no db update
-      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel', true);
+      expect(marketService.getStock).toHaveBeenCalledWith('comp-rel');
       expect(db.stocks.where).not.toHaveBeenCalled();
     });
 

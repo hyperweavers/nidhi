@@ -1,14 +1,7 @@
 import { v4 as uuid } from 'uuid';
 
 export type QueryOperator =
-  | '>'
-  | '<'
-  | '>='
-  | '<='
-  | '='
-  | '!='
-  | 'IN'
-  | 'NOT IN';
+  '>' | '<' | '>=' | '<=' | '=' | '!=' | 'IN' | 'NOT IN';
 
 export const QUERY_OPERATORS: QueryOperator[] = [
   '>',

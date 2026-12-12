@@ -4,6 +4,7 @@ import { LOGGER } from '@nidhi/shared-logger';
 import {
   BehaviorSubject,
   Observable,
+  catchError,
   distinctUntilKeyChanged,
   forkJoin,
   iif,
@@ -18,8 +19,6 @@ import {
 
 import {
   CompanyDetails,
-  Dashboard,
-  DashboardQuery,
   ExchangeCode,
   ExchangeCodeToNameMap,
   ExchangeNameToCodeMap,
@@ -32,6 +31,8 @@ import {
   PeriodFrequencyQueryParamMap,
   PeriodMap,
   PeriodQueryParam,
+  SCREENER_QUOTES_ID,
+  SCREENER_QUOTES_VIEW_ID,
   ScreenerFieldMappingResponse,
   ScreenerPreviewResponse,
   SearchResult,
@@ -99,22 +100,20 @@ export class MarketService {
       )
       .pipe(
         switchMap(() =>
-          this.http.get<IndexQuotes>(Constants.api.MARKET_STATUS).pipe(
-            map(
-              ({ marketStatusDto }): MarketStatus => ({
-                lastUpdated: marketStatusDto?.currentTime ?? '',
-                status:
-                  marketStatusDto?.currentMarketStatus === VendorStatus.LIVE
-                    ? Status.OPEN
-                    : Status.CLOSED,
-                startTime: MarketUtils.dateStringToEpoch(
-                  marketStatusDto?.tradingStartTime ?? '',
-                ),
-                endTime: MarketUtils.dateStringToEpoch(
-                  marketStatusDto?.tradingEndTime ?? '',
-                ),
-              }),
-            ),
+          this.http.get<IndexQuotes>(Constants.api.INDEX_BY_IDS).pipe(
+            map(({ marketStatusDto }): MarketStatus => ({
+              lastUpdated: marketStatusDto?.currentTime ?? '',
+              status:
+                marketStatusDto?.currentMarketStatus === VendorStatus.LIVE
+                  ? Status.OPEN
+                  : Status.CLOSED,
+              startTime: MarketUtils.dateStringToEpoch(
+                marketStatusDto?.tradingStartTime ?? '',
+              ),
+              endTime: MarketUtils.dateStringToEpoch(
+                marketStatusDto?.tradingEndTime ?? '',
+              ),
+            })),
           ),
         ),
       )
@@ -141,18 +140,234 @@ export class MarketService {
     this.refresh$.next(null);
   }
 
-  public getStock(code: string, complete?: boolean): Observable<Stock | null> {
+  public getStock(code: string): Observable<Stock | null> {
     if (!code) {
       this.logger.error('getStock called without a stock code!');
 
       return of(null);
     }
 
-    return complete
-      ? this.getStockDetails(code)
-      : this.getStocks([code]).pipe(
-          map((stocks) => (stocks.length > 0 ? stocks[0] : null)),
-        );
+    return this.poll$.pipe(
+      switchMap(() =>
+        this.http.get<CompanyDetails>(Constants.api.STOCK_QUOTE + code).pipe(
+          map((companyDetails): Stock => ({
+            name: companyDetails.companyName,
+            scripCode: {
+              nse: companyDetails.nseScripCode
+                ? companyDetails.nseScripCode.toUpperCase().endsWith('EQ')
+                  ? companyDetails.nseScripCode.slice(0, -2)
+                  : companyDetails.nseScripCode
+                : undefined,
+              bse: companyDetails.bseScripCode || undefined,
+              isin: companyDetails.isinCode || undefined,
+            },
+            vendorCode: {
+              etm: {
+                primary: companyDetails.companyId,
+                chart:
+                  (companyDetails.nseScripCode && companyDetails.nse
+                    ? companyDetails.nse.symbol
+                    : companyDetails.bse?.symbol) || undefined,
+              },
+            },
+            details: {
+              sector: {
+                id: String(companyDetails.sectorId),
+                name: companyDetails.sectorName,
+              },
+              industry: {
+                id: companyDetails.industryId,
+                name: companyDetails.industryName,
+              },
+              marketCapType:
+                companyDetails.nse?.marketCapType ||
+                companyDetails.bse?.marketCapType ||
+                '',
+            },
+            quote: {
+              nse: companyDetails.nse
+                ? {
+                    lastUpdated: companyDetails.nse.updatedDate,
+                    price: companyDetails.nse.current,
+                    change: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.nse.percentChange,
+                      ),
+                      percentage: companyDetails.nse.percentChange,
+                      value: companyDetails.nse.absoluteChange,
+                    },
+                    open: companyDetails.nse.open,
+                    close: companyDetails.nse.previousClose,
+                    low: companyDetails.nse.low,
+                    high: companyDetails.nse.high,
+                    fiftyTwoWeekLow: companyDetails.nse.fiftyTwoWeekLowPrice,
+                    fiftyTwoWeekHigh: companyDetails.nse.fiftyTwoWeekHighPrice,
+                    volume: companyDetails.nse.volume,
+                  }
+                : undefined,
+              bse: companyDetails.bse
+                ? {
+                    lastUpdated: companyDetails.bse.updatedDate,
+                    price: companyDetails.bse.current,
+                    change: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.bse.percentChange,
+                      ),
+                      percentage: companyDetails.bse.percentChange,
+                      value: companyDetails.bse.absoluteChange,
+                    },
+                    open: companyDetails.bse.open,
+                    close: companyDetails.bse.previousClose,
+                    low: companyDetails.bse.low,
+                    high: companyDetails.bse.high,
+                    fiftyTwoWeekLow: companyDetails.bse.fiftyTwoWeekLowPrice,
+                    fiftyTwoWeekHigh: companyDetails.bse.fiftyTwoWeekHighPrice,
+                    volume: companyDetails.bse.volume,
+                  }
+                : undefined,
+            },
+            metrics: {
+              nse: companyDetails.nse
+                ? {
+                    marketCap: companyDetails.nse.marketCap,
+                    faceValue: companyDetails.nse.faceValue,
+                    pe: companyDetails.nse.pe,
+                    pb: companyDetails.nse.pb,
+                    eps: companyDetails.nse.eps,
+                    vwap: companyDetails.nse.vwap,
+                    dividendYield: companyDetails.nse.dividendYield,
+                    bookValue: companyDetails.nse.bookValue,
+                  }
+                : undefined,
+              bse: companyDetails.bse
+                ? {
+                    marketCap: companyDetails.bse.marketCap,
+                    faceValue: companyDetails.bse.faceValue,
+                    pe: companyDetails.bse.pe,
+                    pb: companyDetails.bse.pb,
+                    eps: companyDetails.bse.eps,
+                    vwap: companyDetails.bse.vwap,
+                    dividendYield: companyDetails.bse.dividendYield,
+                    bookValue: companyDetails.bse.bookValue,
+                  }
+                : undefined,
+            },
+            performance: {
+              nse: companyDetails.nse
+                ? {
+                    weekly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.nse.performanceW1,
+                      ),
+                      percentage: companyDetails.nse.performanceW1,
+                      value: companyDetails.nse.performanceValueW1,
+                    },
+                    monthly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.nse.performanceM1,
+                      ),
+                      percentage: companyDetails.nse.performanceM1,
+                      value: companyDetails.nse.performanceValueM1,
+                    },
+                    quarterly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.nse.performanceM3,
+                      ),
+                      percentage: companyDetails.nse.performanceM3,
+                      value: companyDetails.nse.performanceValueM3,
+                    },
+                    halfYearly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.nse.performanceM6,
+                      ),
+                      percentage: companyDetails.nse.performanceM6,
+                      value: companyDetails.nse.performanceValueM6,
+                    },
+                    yearly: {
+                      one: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.nse.performanceY1,
+                        ),
+                        percentage: companyDetails.nse.performanceY1,
+                        value: companyDetails.nse.performanceValueY1,
+                      },
+                      three: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.nse.performanceY3,
+                        ),
+                        percentage: companyDetails.nse.performanceY3,
+                        value: companyDetails.nse.performanceValueY3,
+                      },
+                      five: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.nse.performanceY5,
+                        ),
+                        percentage: companyDetails.nse.performanceY5,
+                        value: companyDetails.nse.performanceValueY5,
+                      },
+                    },
+                  }
+                : undefined,
+              bse: companyDetails.bse
+                ? {
+                    weekly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.bse.performanceW1,
+                      ),
+                      percentage: companyDetails.bse.performanceW1,
+                      value: companyDetails.bse.performanceValueW1,
+                    },
+                    monthly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.bse.performanceM1,
+                      ),
+                      percentage: companyDetails.bse.performanceM1,
+                      value: companyDetails.bse.performanceValueM1,
+                    },
+                    quarterly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.bse.performanceM3,
+                      ),
+                      percentage: companyDetails.bse.performanceM3,
+                      value: companyDetails.bse.performanceValueM3,
+                    },
+                    halfYearly: {
+                      direction: MarketUtils.getDirection(
+                        companyDetails.bse.performanceM6,
+                      ),
+                      percentage: companyDetails.bse.performanceM6,
+                      value: companyDetails.bse.performanceValueM6,
+                    },
+                    yearly: {
+                      one: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.bse.performanceY1,
+                        ),
+                        percentage: companyDetails.bse.performanceY1,
+                        value: companyDetails.bse.performanceValueY1,
+                      },
+                      three: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.bse.performanceY3,
+                        ),
+                        percentage: companyDetails.bse.performanceY3,
+                        value: companyDetails.bse.performanceValueY3,
+                      },
+                      five: {
+                        direction: MarketUtils.getDirection(
+                          companyDetails.bse.performanceY5,
+                        ),
+                        percentage: companyDetails.bse.performanceY5,
+                        value: companyDetails.bse.performanceValueY5,
+                      },
+                    },
+                  }
+                : undefined,
+            },
+          })),
+        ),
+      ),
+    );
   }
 
   public getIndex(
@@ -176,62 +391,100 @@ export class MarketService {
       return of([]);
     }
 
-    const query: DashboardQuery = {
-      companies: [...validCodes.map((id) => ({ id }))],
-    };
+    return this.poll$.pipe(switchMap(() => this.getScreenerStocks(validCodes)));
+  }
 
+  public getIndices(codes: string[]): Observable<Index[]> {
     return this.poll$.pipe(
       switchMap(() =>
-        this.getDashboard(query).pipe(
-          map((dashboard): Stock[] => {
-            const stocks = dashboard.companies || [];
+        this.http
+          .get<IndexQuotes>(
+            `${Constants.api.INDEX_BY_IDS}?indexids=${codes.join(',')}`,
+          )
+          .pipe(
+            map((response): Index[] => {
+              const indices = response?.indicesList || [];
 
-            if (stocks.length <= 0) {
-              return [];
-            }
-
-            return stocks.map((stock) => ({
-              name: stock.companyName,
-              scripCode: {
-                nse: stock.nseScripdCode
-                  ? stock.nseScripdCode.toUpperCase().endsWith('EQ')
-                    ? stock.nseScripdCode.slice(0, -2)
-                    : stock.nseScripdCode
-                  : undefined,
-                bse: stock.scripCode || undefined,
-              },
-              vendorCode: {
-                etm: {
-                  primary: stock.companyId,
-                  chart: stock.nseScripdCode,
-                },
-              },
-              quote: {
-                nse: {
-                  lastUpdated: stock.dateTimeLong,
-                  price: MarketUtils.stringToNumber(stock.lastTradedPrice),
-                  change: {
-                    direction: MarketUtils.getDirection(
-                      MarketUtils.stringToNumber(stock.percentChange),
-                    ),
-                    percentage: MarketUtils.stringToNumber(stock.percentChange),
-                    value: MarketUtils.stringToNumber(stock.change),
+              return indices.map((index) => ({
+                id: index.indexId,
+                name: index.indexName,
+                exchange:
+                  index.exchange?.toLowerCase() === ExchangeName.BSE
+                    ? ExchangeName.BSE
+                    : ExchangeName.NSE,
+                vendorCode: {
+                  etm: {
+                    primary: index.indexId,
                   },
-                  close: MarketUtils.stringToNumber(stock.previousclose),
-                  low: MarketUtils.stringToNumber(stock.low),
-                  high: MarketUtils.stringToNumber(stock.high),
-                  fiftyTwoWeekLow: MarketUtils.stringToNumber(
-                    stock.fiftyTwoWeekLowPrice,
-                  ),
-                  fiftyTwoWeekHigh: MarketUtils.stringToNumber(
-                    stock.fiftyTwoWeekHighPrice,
-                  ),
-                  volume: MarketUtils.stringToNumber(stock.volumeInK) * 1000,
                 },
-              },
-            }));
-          }),
-        ),
+                quote: {
+                  lastUpdated: index.dateTimeLong ?? 0,
+                  value: index.lastTradedPrice,
+                  change: {
+                    direction: MarketUtils.getDirection(index.percentChange),
+                    percentage: index.percentChange,
+                    value: index.netChange,
+                  },
+                  fiftyTwoWeekLow: index.fiftyTwoWeekLow,
+                  fiftyTwoWeekHigh: index.fiftyTwoWeekHigh,
+                  advance: {
+                    percentage: index.advancesPerChange,
+                    value: index.advances,
+                  },
+                  decline: {
+                    percentage: index.declinesPerChange,
+                    value: index.declines,
+                  },
+                },
+                performance: {
+                  weekly: {
+                    direction: MarketUtils.getDirection(index.r1Week),
+                    percentage: index.r1Week,
+                    value: index.change1Week,
+                  },
+                  monthly: {
+                    direction: MarketUtils.getDirection(index.r1Month),
+                    percentage: index.r1Month,
+                    value: index.change1Month,
+                  },
+                  quarterly: {
+                    direction: MarketUtils.getDirection(index.r3Month),
+                    percentage: index.r3Month,
+                    value: index.change3Month,
+                  },
+                  halfYearly: {
+                    direction: MarketUtils.getDirection(index.r6Month),
+                    percentage: index.r6Month,
+                    value: index.change6Month,
+                  },
+                  yearly: {
+                    one: {
+                      direction: MarketUtils.getDirection(index.r1Year),
+                      percentage: index.r1Year,
+                      value: index.change1Year,
+                    },
+                    three: {
+                      direction: MarketUtils.getDirection(index.r3Year),
+                      percentage: index.r3Year,
+                      value: index.change3Year,
+                    },
+                    five: {
+                      direction: MarketUtils.getDirection(index.r5Year),
+                      percentage: index.r5Year,
+                      value: index.change5Year,
+                    },
+                  },
+                },
+              }));
+            }),
+            catchError((error: unknown) => {
+              this.logger.error(
+                `Failed to fetch indices: ${error instanceof Error ? error.message : 'unknown error'}`,
+              );
+
+              return of([]);
+            }),
+          ),
       ),
     );
   }
@@ -250,62 +503,6 @@ export class MarketService {
     }
 
     return this.getIndices(indexSymbols);
-  }
-
-  public getIndices(codes: string[]): Observable<Index[]> {
-    const query: DashboardQuery = {
-      indices: [...codes.map((id) => ({ id }))],
-    };
-
-    return this.poll$.pipe(
-      switchMap(() =>
-        this.getDashboard(query).pipe(
-          map((dashboard): Index[] => {
-            const indices = dashboard.indices || [];
-
-            if (indices.length <= 0) {
-              return [];
-            }
-
-            return indices.map((index) => ({
-              id: index.indexid,
-              name: index.indexName,
-              exchange: ExchangeCodeToNameMap[index.exchange as ExchangeCode],
-              vendorCode: {
-                etm: {
-                  primary: index.indexid,
-                },
-              },
-              quote: {
-                lastUpdated: index.dateTimeLong,
-                value: MarketUtils.stringToNumber(index.currentIndexValue),
-                change: {
-                  direction: MarketUtils.getDirection(
-                    MarketUtils.stringToNumber(index.percentChange),
-                  ),
-                  percentage: MarketUtils.stringToNumber(index.percentChange),
-                  value: MarketUtils.stringToNumber(index.netChange),
-                },
-                advance: {
-                  percentage:
-                    MarketUtils.stringToNumber(index.advancesPercentange) +
-                    MarketUtils.stringToNumber(index.noChangePercentage),
-                  value:
-                    MarketUtils.stringToNumber(index.advances) +
-                    MarketUtils.stringToNumber(index.noChange),
-                },
-                decline: {
-                  percentage: MarketUtils.stringToNumber(
-                    index.declinesPercentange,
-                  ),
-                  value: MarketUtils.stringToNumber(index.declines),
-                },
-              },
-            }));
-          }),
-        ),
-      ),
-    );
   }
 
   public getHistoricalChart(
@@ -433,32 +630,30 @@ export class MarketService {
           map((results) =>
             results
               .filter((result) => result.entityType === 'company')
-              .map(
-                (stock): Stock => ({
-                  name: stock.tagName,
-                  vendorCode: {
-                    etm: {
-                      primary: stock.tagId,
-                      chart: stock.symbol,
+              .map((stock): Stock => ({
+                name: stock.tagName,
+                vendorCode: {
+                  etm: {
+                    primary: stock.tagId,
+                    chart: stock.symbol,
+                  },
+                },
+                scripCode: {},
+                quote: {
+                  nse: {
+                    price: MarketUtils.stringToNumber(stock.lastTradedPrice),
+                    change: {
+                      direction: MarketUtils.getDirection(
+                        MarketUtils.stringToNumber(stock.percentChange),
+                      ),
+                      percentage: MarketUtils.stringToNumber(
+                        stock.percentChange,
+                      ),
+                      value: MarketUtils.stringToNumber(stock.NetChange),
                     },
                   },
-                  scripCode: {},
-                  quote: {
-                    nse: {
-                      price: MarketUtils.stringToNumber(stock.lastTradedPrice),
-                      change: {
-                        direction: MarketUtils.getDirection(
-                          MarketUtils.stringToNumber(stock.percentChange),
-                        ),
-                        percentage: MarketUtils.stringToNumber(
-                          stock.percentChange,
-                        ),
-                        value: MarketUtils.stringToNumber(stock.NetChange),
-                      },
-                    },
-                  },
-                }),
-              ),
+                },
+              })),
           ),
         )
       : of([]);
@@ -473,27 +668,25 @@ export class MarketService {
           .pipe(
             map(
               ({ result }): Stock[] =>
-                result?.map(
-                  (searchResult): Stock => ({
-                    name: searchResult.fullnm || searchResult.name,
-                    vendorCode: {
-                      etm: {
-                        primary: '',
-                      },
-                      mc: {
-                        primary: searchResult.id,
-                      },
+                result?.map((searchResult): Stock => ({
+                  name: searchResult.fullnm || searchResult.name,
+                  vendorCode: {
+                    etm: {
+                      primary: '',
                     },
-                    scripCode: {
-                      isin: searchResult.isinid || undefined,
-                      nse: searchResult.nseid || undefined,
-                      bse:
-                        parseInt(searchResult.bseid) !== 0
-                          ? searchResult.bseid
-                          : undefined,
+                    mc: {
+                      primary: searchResult.id,
                     },
-                  }),
-                ) ?? [],
+                  },
+                  scripCode: {
+                    isin: searchResult.isinid || undefined,
+                    nse: searchResult.nseid || undefined,
+                    bse:
+                      parseInt(searchResult.bseid) !== 0
+                        ? searchResult.bseid
+                        : undefined,
+                  },
+                })) ?? [],
             ),
           )
       : of([]);
@@ -524,23 +717,19 @@ export class MarketService {
           .pipe(
             map(({ results }): PeerChartData[] => {
               return results && results.length > 0
-                ? results.map(
-                    ({ companydata, quoteData }): PeerChartData => ({
-                      symbol: companydata?.scripcode ?? '',
-                      data:
-                        quoteData?.map(
-                          (quoteData): ChartData => ({
-                            time: new Date(quoteData.Date).toLocaleDateString(
-                              'en-CA',
-                              {
-                                timeZone: 'Asia/Kolkata',
-                              },
-                            ),
-                            value: quoteData.Close || quoteData.close || 0,
-                          }),
-                        ) ?? [],
-                    }),
-                  )
+                ? results.map(({ companydata, quoteData }): PeerChartData => ({
+                    symbol: companydata?.scripcode ?? '',
+                    data:
+                      quoteData?.map((quoteData): ChartData => ({
+                        time: new Date(quoteData.Date).toLocaleDateString(
+                          'en-CA',
+                          {
+                            timeZone: 'Asia/Kolkata',
+                          },
+                        ),
+                        value: quoteData.Close || quoteData.close || 0,
+                      })) ?? [],
+                  }))
                 : [];
             }),
           );
@@ -566,23 +755,19 @@ export class MarketService {
         .pipe(
           map(({ results }): PeerChartData[] => {
             return results && results.length > 0
-              ? results.map(
-                  ({ companydata, quoteData }): PeerChartData => ({
-                    symbol: companydata?.scripcode ?? '',
-                    data:
-                      quoteData?.map(
-                        (quoteData): ChartData => ({
-                          time: new Date(quoteData.Date).toLocaleDateString(
-                            'en-CA',
-                            {
-                              timeZone: 'Asia/Kolkata',
-                            },
-                          ),
-                          value: quoteData.Close || quoteData.close || 0,
-                        }),
-                      ) ?? [],
-                  }),
-                )
+              ? results.map(({ companydata, quoteData }): PeerChartData => ({
+                  symbol: companydata?.scripcode ?? '',
+                  data:
+                    quoteData?.map((quoteData): ChartData => ({
+                      time: new Date(quoteData.Date).toLocaleDateString(
+                        'en-CA',
+                        {
+                          timeZone: 'Asia/Kolkata',
+                        },
+                      ),
+                      value: quoteData.Close || quoteData.close || 0,
+                    })) ?? [],
+                }))
               : [];
           }),
         );
@@ -592,408 +777,6 @@ export class MarketService {
       return of([]);
     }
   }
-
-  private getStockDetails(code: string): Observable<Stock> {
-    return this.poll$.pipe(
-      switchMap(() =>
-        this.http.get<CompanyDetails>(Constants.api.STOCK_QUOTE + code).pipe(
-          map(
-            (companyDetails): Stock => ({
-              name: companyDetails.companyName,
-              scripCode: {
-                nse: companyDetails.nseScripCode
-                  ? companyDetails.nseScripCode.toUpperCase().endsWith('EQ')
-                    ? companyDetails.nseScripCode.slice(0, -2)
-                    : companyDetails.nseScripCode
-                  : undefined,
-                bse: companyDetails.bseScripCode || undefined,
-                isin: companyDetails.isinCode || undefined,
-              },
-              vendorCode: {
-                etm: {
-                  primary: companyDetails.companyId,
-                  chart:
-                    (companyDetails.nseScripCode && companyDetails.nse
-                      ? companyDetails.nse.symbol
-                      : companyDetails.bse?.symbol) || undefined,
-                },
-              },
-              details: {
-                sector: {
-                  id: String(companyDetails.sectorId),
-                  name: companyDetails.sectorName,
-                },
-                industry: {
-                  id: companyDetails.industryId,
-                  name: companyDetails.industryName,
-                },
-                marketCapType:
-                  companyDetails.nse?.marketCapType ||
-                  companyDetails.bse?.marketCapType ||
-                  '',
-              },
-              quote: {
-                nse: companyDetails.nse
-                  ? {
-                      lastUpdated: companyDetails.nse.updatedDate,
-                      price: companyDetails.nse.current,
-                      change: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.nse.percentChange,
-                        ),
-                        percentage: companyDetails.nse.percentChange,
-                        value: companyDetails.nse.absoluteChange,
-                      },
-                      open: companyDetails.nse.open,
-                      close: companyDetails.nse.previousClose,
-                      low: companyDetails.nse.low,
-                      high: companyDetails.nse.high,
-                      fiftyTwoWeekLow: companyDetails.nse.fiftyTwoWeekLowPrice,
-                      fiftyTwoWeekHigh:
-                        companyDetails.nse.fiftyTwoWeekHighPrice,
-                      volume: companyDetails.nse.volume,
-                    }
-                  : undefined,
-                bse: companyDetails.bse
-                  ? {
-                      lastUpdated: companyDetails.bse.updatedDate,
-                      price: companyDetails.bse.current,
-                      change: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.bse.percentChange,
-                        ),
-                        percentage: companyDetails.bse.percentChange,
-                        value: companyDetails.bse.absoluteChange,
-                      },
-                      open: companyDetails.bse.open,
-                      close: companyDetails.bse.previousClose,
-                      low: companyDetails.bse.low,
-                      high: companyDetails.bse.high,
-                      fiftyTwoWeekLow: companyDetails.bse.fiftyTwoWeekLowPrice,
-                      fiftyTwoWeekHigh:
-                        companyDetails.bse.fiftyTwoWeekHighPrice,
-                      volume: companyDetails.bse.volume,
-                    }
-                  : undefined,
-              },
-              metrics: {
-                nse: companyDetails.nse
-                  ? {
-                      marketCap: companyDetails.nse.marketCap,
-                      faceValue: companyDetails.nse.faceValue,
-                      pe: companyDetails.nse.pe,
-                      pb: companyDetails.nse.pb,
-                      eps: companyDetails.nse.eps,
-                      vwap: companyDetails.nse.vwap,
-                      dividendYield: companyDetails.nse.dividendYield,
-                      bookValue: companyDetails.nse.bookValue,
-                    }
-                  : undefined,
-                bse: companyDetails.bse
-                  ? {
-                      marketCap: companyDetails.bse.marketCap,
-                      faceValue: companyDetails.bse.faceValue,
-                      pe: companyDetails.bse.pe,
-                      pb: companyDetails.bse.pb,
-                      eps: companyDetails.bse.eps,
-                      vwap: companyDetails.bse.vwap,
-                      dividendYield: companyDetails.bse.dividendYield,
-                      bookValue: companyDetails.bse.bookValue,
-                    }
-                  : undefined,
-              },
-              performance: {
-                nse: companyDetails.nse
-                  ? {
-                      weekly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.nse.performanceW1,
-                        ),
-                        percentage: companyDetails.nse.performanceW1,
-                        value: companyDetails.nse.performanceValueW1,
-                      },
-                      monthly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.nse.performanceM1,
-                        ),
-                        percentage: companyDetails.nse.performanceM1,
-                        value: companyDetails.nse.performanceValueM1,
-                      },
-                      quarterly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.nse.performanceM3,
-                        ),
-                        percentage: companyDetails.nse.performanceM3,
-                        value: companyDetails.nse.performanceValueM3,
-                      },
-                      halfYearly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.nse.performanceM6,
-                        ),
-                        percentage: companyDetails.nse.performanceM6,
-                        value: companyDetails.nse.performanceValueM6,
-                      },
-                      yearly: {
-                        one: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.nse.performanceY1,
-                          ),
-                          percentage: companyDetails.nse.performanceY1,
-                          value: companyDetails.nse.performanceValueY1,
-                        },
-                        three: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.nse.performanceY3,
-                          ),
-                          percentage: companyDetails.nse.performanceY3,
-                          value: companyDetails.nse.performanceValueY3,
-                        },
-                        five: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.nse.performanceY5,
-                          ),
-                          percentage: companyDetails.nse.performanceY5,
-                          value: companyDetails.nse.performanceValueY5,
-                        },
-                      },
-                    }
-                  : undefined,
-                bse: companyDetails.bse
-                  ? {
-                      weekly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.bse.performanceW1,
-                        ),
-                        percentage: companyDetails.bse.performanceW1,
-                        value: companyDetails.bse.performanceValueW1,
-                      },
-                      monthly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.bse.performanceM1,
-                        ),
-                        percentage: companyDetails.bse.performanceM1,
-                        value: companyDetails.bse.performanceValueM1,
-                      },
-                      quarterly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.bse.performanceM3,
-                        ),
-                        percentage: companyDetails.bse.performanceM3,
-                        value: companyDetails.bse.performanceValueM3,
-                      },
-                      halfYearly: {
-                        direction: MarketUtils.getDirection(
-                          companyDetails.bse.performanceM6,
-                        ),
-                        percentage: companyDetails.bse.performanceM6,
-                        value: companyDetails.bse.performanceValueM6,
-                      },
-                      yearly: {
-                        one: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.bse.performanceY1,
-                          ),
-                          percentage: companyDetails.bse.performanceY1,
-                          value: companyDetails.bse.performanceValueY1,
-                        },
-                        three: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.bse.performanceY3,
-                          ),
-                          percentage: companyDetails.bse.performanceY3,
-                          value: companyDetails.bse.performanceValueY3,
-                        },
-                        five: {
-                          direction: MarketUtils.getDirection(
-                            companyDetails.bse.performanceY5,
-                          ),
-                          percentage: companyDetails.bse.performanceY5,
-                          value: companyDetails.bse.performanceValueY5,
-                        },
-                      },
-                    }
-                  : undefined,
-              },
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-
-  private getIndexDetails(
-    code: string,
-    exchange: ExchangeName,
-  ): Observable<Index> {
-    return this.poll$.pipe(
-      switchMap(() =>
-        forkJoin({
-          index: this.http
-            .get<IndexDetails>(Constants.api.INDEX_QUOTE + code)
-            .pipe(
-              map(
-                (indexDetails): Index => ({
-                  id: indexDetails.assetId,
-                  name: indexDetails.assetName,
-                  exchange:
-                    ExchangeCodeToNameMap[
-                      indexDetails.assetExchangeId as ExchangeCode
-                    ],
-                  vendorCode: {
-                    etm: {
-                      primary: indexDetails.assetId,
-                    },
-                  },
-                  quote: {
-                    lastUpdated: indexDetails.dateTime,
-                    value: indexDetails.lastTradedPrice,
-                    change: {
-                      direction: MarketUtils.getDirection(
-                        indexDetails.percentChange,
-                      ),
-                      percentage: indexDetails.percentChange,
-                      value: indexDetails.netChange,
-                    },
-                    open: indexDetails.keyMetrics?.openPrice ?? 0,
-                    close: indexDetails.keyMetrics?.previousClose ?? 0,
-                    low: indexDetails.keyMetrics?.lowPrice ?? 0,
-                    high: indexDetails.keyMetrics?.highPrice ?? 0,
-                    fiftyTwoWeekLow: indexDetails.fiftyTwoWeekLow,
-                    fiftyTwoWeekHigh: indexDetails.fiftyTwoWeekHigh,
-                    advance: {
-                      percentage: indexDetails.advancesPercentage,
-                      value: indexDetails.advances,
-                    },
-                    decline: {
-                      percentage: indexDetails.declinesPercentage,
-                      value: indexDetails.declines,
-                    },
-                  },
-                  metrics: {
-                    marketCap: indexDetails.keyMetrics?.marketCap ?? 0,
-                    pe: indexDetails.keyMetrics?.peRatio ?? 0,
-                    pb: indexDetails.keyMetrics?.pbRatio ?? 0,
-                    dividendYield: indexDetails.keyMetrics?.dividendYield ?? 0,
-                  },
-                  performance: {
-                    weekly: {
-                      direction: MarketUtils.getDirection(indexDetails.r1Week),
-                      percentage: indexDetails.r1Week,
-                      value: indexDetails.change1Week,
-                    },
-                    monthly: {
-                      direction: MarketUtils.getDirection(indexDetails.r1Month),
-                      percentage: indexDetails.r1Month,
-                      value: indexDetails.change1Month,
-                    },
-                    quarterly: {
-                      direction: MarketUtils.getDirection(indexDetails.r3Month),
-                      percentage: indexDetails.r3Month,
-                      value: indexDetails.change3Month,
-                    },
-                    halfYearly: {
-                      direction: MarketUtils.getDirection(indexDetails.r6Month),
-                      percentage: indexDetails.r6Month,
-                      value: indexDetails.change6Month,
-                    },
-                    yearly: {
-                      one: {
-                        direction: MarketUtils.getDirection(
-                          indexDetails.r1Year,
-                        ),
-                        percentage: indexDetails.r1Year,
-                        value: indexDetails.change1Year,
-                      },
-                      three: {
-                        direction: MarketUtils.getDirection(
-                          indexDetails.r3Year,
-                        ),
-                        percentage: indexDetails.r3Year,
-                        value: indexDetails.change3Year,
-                      },
-                      five: {
-                        direction: MarketUtils.getDirection(
-                          indexDetails.r5Year,
-                        ),
-                        percentage: indexDetails.r5Year,
-                        value: indexDetails.change5Year,
-                      },
-                    },
-                  },
-                }),
-              ),
-            ),
-          constituents: this.http
-            .get<IndexConstituents>(
-              Constants.api.INDEX_CONSTITUENTS +
-                `exchange=${ExchangeNameToCodeMap[exchange] || ''}&indexid=${code}&sortby=netChange`,
-            )
-            .pipe(
-              map(({ searchresult }): Stock[] => {
-                const companies = searchresult?.[0]?.companies;
-
-                return companies && companies.length > 0
-                  ? companies.map((company): Stock => {
-                      const quote: Quote = {
-                        price: company.current,
-                        change: {
-                          direction: MarketUtils.getDirection(
-                            company.percentChange,
-                          ),
-                          percentage: company.percentChange,
-                          value: company.change,
-                        },
-                        volume: company.volumeInLacs * 100000,
-                      };
-
-                      const stock: Stock = {
-                        name: company.companyName,
-                        vendorCode: {
-                          etm: {
-                            primary: company.companyId,
-                            chart: company.symbol,
-                          },
-                        },
-                        scripCode: {
-                          nse:
-                            exchange === ExchangeName.NSE &&
-                            company.nseScripCode
-                              ? company.nseScripCode
-                              : undefined,
-                          bse:
-                            exchange === ExchangeName.BSE &&
-                            company.bseScripCode
-                              ? company.bseScripCode
-                              : undefined,
-                        },
-                        quote: {
-                          nse:
-                            exchange === ExchangeName.NSE ? quote : undefined,
-                          bse:
-                            exchange === ExchangeName.BSE ? quote : undefined,
-                        },
-                      };
-
-                      return stock;
-                    })
-                  : [];
-              }),
-            ),
-        }).pipe(
-          map(({ index, constituents }) => ({
-            ...index,
-            constituents,
-          })),
-        ),
-      ),
-    );
-  }
-
-  private getDashboard(query: DashboardQuery): Observable<Dashboard> {
-    return this.http.post<Dashboard>(Constants.api.DASHBOARD, query);
-  }
-
-  // === Screener raw HTTP methods (vendor ETM types via adapter) ===
 
   public getScreenerFieldMapping(): Observable<ScreenerFieldMappingResponse> {
     return this.http.get<ScreenerFieldMappingResponse>(
@@ -1005,15 +788,17 @@ export class MarketService {
     queryCondition: string,
     pagesize = 20,
     pageno = 1,
+    viewId?: number,
+    screenerId?: number,
   ): Observable<ScreenerPreviewResponse> {
     return this.http.post<ScreenerPreviewResponse>(Constants.api.SCREENER, {
+      viewId,
+      screenerId,
       pagesize,
       pageno,
       queryCondition,
     });
   }
-
-  // === IPO raw HTTP methods ===
 
   public getIpoCalendar(calendarKey: string): Observable<IpoCalendarResponse> {
     return this.http.get<IpoCalendarResponse>(
@@ -1100,5 +885,244 @@ export class MarketService {
         `${base}/GetCompanyCashFlowInCurrencyFormat.json?currencyformat=crores&noofyears=0&companyid=${companyId}${typeParam}`,
       ),
     });
+  }
+
+  private getScreenerStocks(codes: string[]): Observable<Stock[]> {
+    const queryCondition = `Company ID In(${codes.join(', ')})`;
+
+    return this.getScreenerPreview(
+      queryCondition,
+      codes.length,
+      1,
+      SCREENER_QUOTES_VIEW_ID,
+      SCREENER_QUOTES_ID,
+    ).pipe(
+      map((response): Stock[] => {
+        const rows = response?.dataList || [];
+
+        return rows.flatMap((row): Stock[] => {
+          if (!row.assetId) {
+            return [];
+          }
+
+          const fields = new Map(
+            (row.data || []).map((field) => [field.keyId, field]),
+          );
+          const numericField = (keyId: string): number | undefined => {
+            const field = fields.get(keyId);
+            const raw = field?.value ?? field?.filterFormatValue;
+
+            if (raw === undefined || raw === '') {
+              return undefined;
+            }
+
+            const value = MarketUtils.stringToNumber(raw);
+
+            return Number.isFinite(value) ? value : undefined;
+          };
+          const price = numericField('lastTradedPrice') ?? 0;
+          const close = numericField('closePrice');
+          const changeValue = close !== undefined ? price - close : 0;
+          const percentage = close ? (changeValue / close) * 100 : 0;
+          const symbol = row.assetSymbol || '';
+
+          return [
+            {
+              name: row.assetName || '',
+              scripCode: {
+                nse: symbol.toUpperCase().endsWith('EQ')
+                  ? symbol.slice(0, -2)
+                  : symbol || undefined,
+              },
+              vendorCode: {
+                etm: {
+                  primary: row.assetId,
+                  chart: symbol || undefined,
+                },
+              },
+              quote: {
+                nse: {
+                  price,
+                  change: {
+                    direction: MarketUtils.getDirection(percentage),
+                    percentage,
+                    value: changeValue,
+                  },
+                  close,
+                  volume: numericField('volume'),
+                },
+              },
+            },
+          ];
+        });
+      }),
+      catchError((error: unknown) => {
+        this.logger.error(
+          `Failed to fetch stocks from screener API: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+
+        return of([]);
+      }),
+    );
+  }
+
+  private getIndexDetails(
+    code: string,
+    exchange: ExchangeName,
+  ): Observable<Index> {
+    return this.poll$.pipe(
+      switchMap(() =>
+        forkJoin({
+          index: this.http
+            .get<IndexDetails>(Constants.api.INDEX_QUOTE + code)
+            .pipe(
+              map((indexDetails): Index => ({
+                id: indexDetails.assetId,
+                name: indexDetails.assetName,
+                exchange:
+                  ExchangeCodeToNameMap[
+                    indexDetails.assetExchangeId as ExchangeCode
+                  ],
+                vendorCode: {
+                  etm: {
+                    primary: indexDetails.assetId,
+                  },
+                },
+                quote: {
+                  lastUpdated: indexDetails.dateTime,
+                  value: indexDetails.lastTradedPrice,
+                  change: {
+                    direction: MarketUtils.getDirection(
+                      indexDetails.percentChange,
+                    ),
+                    percentage: indexDetails.percentChange,
+                    value: indexDetails.netChange,
+                  },
+                  open: indexDetails.keyMetrics?.openPrice ?? 0,
+                  close: indexDetails.keyMetrics?.previousClose ?? 0,
+                  low: indexDetails.keyMetrics?.lowPrice ?? 0,
+                  high: indexDetails.keyMetrics?.highPrice ?? 0,
+                  fiftyTwoWeekLow: indexDetails.fiftyTwoWeekLow,
+                  fiftyTwoWeekHigh: indexDetails.fiftyTwoWeekHigh,
+                  advance: {
+                    percentage: indexDetails.advancesPercentage,
+                    value: indexDetails.advances,
+                  },
+                  decline: {
+                    percentage: indexDetails.declinesPercentage,
+                    value: indexDetails.declines,
+                  },
+                },
+                metrics: {
+                  marketCap: indexDetails.keyMetrics?.marketCap ?? 0,
+                  pe: indexDetails.keyMetrics?.peRatio ?? 0,
+                  pb: indexDetails.keyMetrics?.pbRatio ?? 0,
+                  dividendYield: indexDetails.keyMetrics?.dividendYield ?? 0,
+                },
+                performance: {
+                  weekly: {
+                    direction: MarketUtils.getDirection(indexDetails.r1Week),
+                    percentage: indexDetails.r1Week,
+                    value: indexDetails.change1Week,
+                  },
+                  monthly: {
+                    direction: MarketUtils.getDirection(indexDetails.r1Month),
+                    percentage: indexDetails.r1Month,
+                    value: indexDetails.change1Month,
+                  },
+                  quarterly: {
+                    direction: MarketUtils.getDirection(indexDetails.r3Month),
+                    percentage: indexDetails.r3Month,
+                    value: indexDetails.change3Month,
+                  },
+                  halfYearly: {
+                    direction: MarketUtils.getDirection(indexDetails.r6Month),
+                    percentage: indexDetails.r6Month,
+                    value: indexDetails.change6Month,
+                  },
+                  yearly: {
+                    one: {
+                      direction: MarketUtils.getDirection(indexDetails.r1Year),
+                      percentage: indexDetails.r1Year,
+                      value: indexDetails.change1Year,
+                    },
+                    three: {
+                      direction: MarketUtils.getDirection(indexDetails.r3Year),
+                      percentage: indexDetails.r3Year,
+                      value: indexDetails.change3Year,
+                    },
+                    five: {
+                      direction: MarketUtils.getDirection(indexDetails.r5Year),
+                      percentage: indexDetails.r5Year,
+                      value: indexDetails.change5Year,
+                    },
+                  },
+                },
+              })),
+            ),
+          constituents: this.http
+            .get<IndexConstituents>(
+              Constants.api.INDEX_CONSTITUENTS +
+                `exchange=${ExchangeNameToCodeMap[exchange] || ''}&indexid=${code}&sortby=netChange`,
+            )
+            .pipe(
+              map(({ searchresult }): Stock[] => {
+                const companies = searchresult?.[0]?.companies;
+
+                return companies && companies.length > 0
+                  ? companies.map((company): Stock => {
+                      const quote: Quote = {
+                        price: company.current,
+                        change: {
+                          direction: MarketUtils.getDirection(
+                            company.percentChange,
+                          ),
+                          percentage: company.percentChange,
+                          value: company.change,
+                        },
+                        volume: company.volumeInLacs * 100000,
+                      };
+
+                      const stock: Stock = {
+                        name: company.companyName,
+                        vendorCode: {
+                          etm: {
+                            primary: company.companyId,
+                            chart: company.symbol,
+                          },
+                        },
+                        scripCode: {
+                          nse:
+                            exchange === ExchangeName.NSE &&
+                            company.nseScripCode
+                              ? company.nseScripCode
+                              : undefined,
+                          bse:
+                            exchange === ExchangeName.BSE &&
+                            company.bseScripCode
+                              ? company.bseScripCode
+                              : undefined,
+                        },
+                        quote: {
+                          nse:
+                            exchange === ExchangeName.NSE ? quote : undefined,
+                          bse:
+                            exchange === ExchangeName.BSE ? quote : undefined,
+                        },
+                      };
+
+                      return stock;
+                    })
+                  : [];
+              }),
+            ),
+        }).pipe(
+          map(({ index, constituents }) => ({
+            ...index,
+            constituents,
+          })),
+        ),
+      ),
+    );
   }
 }

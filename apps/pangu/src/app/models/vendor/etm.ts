@@ -247,6 +247,9 @@ export interface IndexQuote {
   declines: number;
   declinesPerChange: number;
   graphURL: string;
+  dateTimeLong?: number;
+  fiftyTwoWeekHigh?: number;
+  fiftyTwoWeekLow?: number;
 }
 
 export interface FiiDiiData {
@@ -925,6 +928,9 @@ export interface ScreenerPreviewResponse {
   dataList?: ScreenerPreviewDataItem[];
 }
 
+export const SCREENER_QUOTES_VIEW_ID = 6916;
+export const SCREENER_QUOTES_ID = 411;
+
 export interface ScreenerPreviewRequest {
   viewId?: number;
   sort?: { field: string; order: string }[];
@@ -933,6 +939,6 @@ export interface ScreenerPreviewRequest {
   deviceId?: string;
   filterType?: string;
   filterValue?: unknown[];
-  screenerId?: string;
+  screenerId?: number;
   queryCondition: string;
 }
