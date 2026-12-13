@@ -531,47 +531,61 @@ export class MarketService {
       return from > 0
         ? this.http.get<History>(url + queryParams).pipe(
             map(({ noData, dates, o, c, h, l, v }): ChartData[] => {
-              return noData
-                ? []
-                : ([...new Set(dates ?? [])].map((date, i) => {
-                    const time = new Date(date).toLocaleDateString('en-CA', {
-                      timeZone: 'Asia/Kolkata',
-                    });
-                    const previousDayClose = i > 0 ? c[i - 1] : undefined;
-                    const todayClose = c[i];
+              if (noData) {
+                return [];
+              }
 
-                    let changeValue, changePercent;
+              // The API appends a duplicate point for the current day;
+              // keep the last occurrence per date so indices stay aligned.
+              const indexByDate = new Map<string, number>();
 
-                    if (previousDayClose) {
-                      changeValue = todayClose - previousDayClose;
-                      changePercent = (changeValue / previousDayClose) * 100;
-                    }
+              (dates ?? []).forEach((date, i) => {
+                const time = new Date(date).toLocaleDateString('en-CA', {
+                  timeZone: 'Asia/Kolkata',
+                });
+                indexByDate.set(time, i);
+              });
 
-                    return {
-                      time,
-                      open: o[i],
-                      close: c[i],
-                      high: h[i],
-                      low: l[i],
-                      value: c[i],
-                      volume: v[i],
-                      previousDayClose,
-                      change:
-                        changeValue !== undefined && changePercent !== undefined
-                          ? {
-                              direction:
-                                MarketUtils.getDirection(changePercent),
-                              percentage: changePercent,
-                              value: changeValue,
-                            }
-                          : undefined,
-                      lineColor:
-                        changePercent &&
-                        MarketUtils.getDirection(changePercent) === Direction.UP
-                          ? '#22c55e'
-                          : '#ef4444',
-                    };
-                  }) as ChartData[]);
+              return [...indexByDate.entries()].map(
+                ([time, i], dedupIndex, entries) => {
+                  const previousIndex =
+                    dedupIndex > 0 ? entries[dedupIndex - 1][1] : undefined;
+                  const previousDayClose =
+                    previousIndex !== undefined ? c[previousIndex] : undefined;
+                  const todayClose = c[i];
+
+                  let changeValue, changePercent;
+
+                  if (previousDayClose) {
+                    changeValue = todayClose - previousDayClose;
+                    changePercent = (changeValue / previousDayClose) * 100;
+                  }
+
+                  return {
+                    time,
+                    open: o[i],
+                    close: c[i],
+                    high: h[i],
+                    low: l[i],
+                    value: c[i],
+                    volume: v[i],
+                    previousDayClose,
+                    change:
+                      changeValue !== undefined && changePercent !== undefined
+                        ? {
+                            direction: MarketUtils.getDirection(changePercent),
+                            percentage: changePercent,
+                            value: changeValue,
+                          }
+                        : undefined,
+                    lineColor:
+                      changePercent &&
+                      MarketUtils.getDirection(changePercent) === Direction.UP
+                        ? '#22c55e'
+                        : '#ef4444',
+                  };
+                },
+              ) as ChartData[];
             }),
           )
         : of([]);
