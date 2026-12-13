@@ -7,6 +7,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  OnDestroy,
   signal,
   viewChild,
 } from '@angular/core';
@@ -20,7 +21,9 @@ import {
   createChart,
   IChartApi,
   ISeriesApi,
+  LineSeries,
   LineType,
+  MouseEventParams,
 } from 'lightweight-charts';
 import { BaseChartDirective } from 'ng2-charts';
 import {
@@ -33,16 +36,28 @@ import {
   tap,
 } from 'rxjs';
 
-import { ChartData, ChartType, Period } from '../../models/chart';
+import {
+  ChartData,
+  ChartType,
+  Period,
+  PortfolioPerformanceChartData,
+} from '../../models/chart';
 import { Kpi } from '../../models/kpi';
-import { Direction, Status } from '../../models/market';
+import { Direction } from '../../models/market';
 import { ColorScheme } from '../../models/settings';
 import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
-import { MarketService } from '../../services/core/market.service';
 import { SettingsService } from '../../services/core/settings.service';
 import { DashboardService } from '../../services/dashboard.service';
 import { ChartUtils } from '../../utils/chart.utils';
 import { MarketUtils } from '../../utils/market.utils';
+
+type CompositionTab = 'stocks' | 'sectors' | 'marketCap';
+
+interface CompositionDataset {
+  labels: string[];
+  data: number[];
+  backgroundColor: string[];
+}
 
 @UntilDestroy()
 @Component({
@@ -58,7 +73,7 @@ import { MarketUtils } from '../../utils/market.utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DecimalPipe],
 })
-export class DashboardPage {
+export class DashboardPage implements OnDestroy {
   private readonly document = inject<Document>(DOCUMENT);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly decimalPipe = inject(DecimalPipe);
@@ -71,80 +86,107 @@ export class DashboardPage {
   private readonly portfolioPerformanceChartRef = viewChild<ElementRef>(
     'portfolioPerformanceChart',
   );
+  private readonly totalReturnChartContainerRef = viewChild<ElementRef>(
+    'totalReturnChartContainer',
+  );
+  private readonly totalReturnChartRef =
+    viewChild<ElementRef>('totalReturnChart');
 
   public kpi$: Observable<Kpi>;
 
-  public readonly activeChartPeriod = signal<Period>(Period.ONE_DAY);
+  public readonly activeChartPeriod = signal<Period>(Period.ONE_WEEK);
 
   public isPortfolioPerformanceChartLoading = true;
   public isPortfolioPerformanceChartInFullscreen = false;
   public isPortfolioPerformanceChartNoData = false;
 
+  public hasPortfolio = false;
+
+  public readonly portfolioColor = ChartUtils.colorGreen;
+  public readonly niftyBenchmarkColor = ChartUtils.colorBlue;
+  public readonly sensexBenchmarkColor = ChartUtils.colorYellow;
+
+  public portfolioValuesByTime = new Map<string, number>();
+  public niftyValuesByTime = new Map<string, number>();
+  public sensexValuesByTime = new Map<string, number>();
+
+  public latestPortfolioValue?: number;
+  public latestNiftyValue?: number;
+  public latestSensexValue?: number;
+
+  public hoveredPortfolioValue?: number;
+  public hoveredNiftyValue?: number;
+  public hoveredSensexValue?: number;
+
+  public readonly activeTotalReturnChartPeriod = signal<Period>(
+    Period.ONE_WEEK,
+  );
+
+  public isTotalReturnChartLoading = true;
+  public isTotalReturnChartInFullscreen = false;
+  public isTotalReturnChartNoData = false;
+
   public isPortfolioCompositionChartLoading = true;
   public isPortfolioCompositionChartNoData = false;
+
+  public readonly activeCompositionTab = signal<CompositionTab>('stocks');
+
+  private compositionDatasets: Record<CompositionTab, CompositionDataset> = {
+    stocks: { labels: [], data: [], backgroundColor: [] },
+    sectors: { labels: [], data: [], backgroundColor: [] },
+    marketCap: { labels: [], data: [], backgroundColor: [] },
+  };
 
   public portfolioCompositionChartData: DoughnutChartData<
     ChartType.DOUGHNUT,
     number[],
     string | string[]
   > = {
-    labels: [[], [], []],
+    labels: [],
     datasets: [
       {
         ...ChartUtils.defaultDoughnutChartDataset,
         borderWidth: 1,
-        weight: 3,
-      },
-      {
-        ...ChartUtils.defaultDoughnutChartDataset,
-        borderWidth: 1,
-        weight: 2,
-      },
-      {
-        ...ChartUtils.defaultDoughnutChartDataset,
-        borderWidth: 1,
-        weight: 1,
       },
     ],
   };
 
   public portfolioCompositionChartOptions: ChartConfiguration<ChartType.DOUGHNUT>['options'] =
-    ChartUtils.getMultiRingDoughnutChartOptions('30%', (context) => {
+    ChartUtils.getDoughnutChartOptions(false, 60, (context) => {
       if (context.parsed === 0) return '';
 
       const value = this.decimalPipe.transform(context.parsed, '1.2-2');
-      const label = value ? `${value}%` : '';
 
-      if (context.datasetIndex === 0) {
-        return `Stock: ${context.label} — ${label}`;
-      } else if (context.datasetIndex === 1) {
-        return `Sector: ${context.label} — ${label}`;
-      } else {
-        return `Market Cap: ${context.label} — ${label}`;
-      }
+      return `${context.label} — ${value ?? ''}%`;
     });
 
   public readonly Direction = Direction;
   public readonly Period = Period;
   public readonly ChartType = ChartType;
 
-  private isMarketOpen = false;
-
   private colorScheme = ColorScheme.DARK;
 
   private chart?: IChartApi;
+  private totalReturnChart?: IChartApi;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private areaSeries?: ISeriesApi<any>;
+  private portfolioSeries?: ISeriesApi<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private totalReturnSeries?: ISeriesApi<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private niftySeries?: ISeriesApi<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private sensexSeries?: ISeriesApi<any>;
+  private readonly boundCrosshairHandler =
+    this.chartCrosshairMoveEventHandler.bind(this);
 
   constructor() {
-    const marketService = inject(MarketService);
     const dashboardService = inject(DashboardService);
     const settingsService = inject(SettingsService);
 
-    marketService.marketStatus$
+    dashboardService.hasHoldings$
       .pipe(untilDestroyed(this))
-      .subscribe(({ status }) => {
-        this.isMarketOpen = status === Status.OPEN;
+      .subscribe((hasHoldings) => {
+        this.hasPortfolio = hasHoldings;
 
         this.cdr.markForCheck();
       });
@@ -191,9 +233,21 @@ export class DashboardPage {
               },
             });
 
-            if (this.areaSeries) {
-              this.areaSeries.setData([]);
+            if (this.portfolioSeries) {
+              this.portfolioSeries.setData([]);
             }
+
+            if (this.niftySeries) {
+              this.niftySeries.setData([]);
+            }
+
+            if (this.sensexSeries) {
+              this.sensexSeries.setData([]);
+            }
+
+            this.hoveredPortfolioValue = undefined;
+            this.hoveredNiftyValue = undefined;
+            this.hoveredSensexValue = undefined;
           }
 
           this.isPortfolioPerformanceChartLoading = true;
@@ -203,19 +257,78 @@ export class DashboardPage {
         untilDestroyed(this),
       )
       .subscribe((data) => {
-        if (data.length > 0) {
+        const portfolioData = data.portfolio;
+
+        if (
+          portfolioData.length > 0 ||
+          data.nifty.length > 0 ||
+          data.sensex.length > 0
+        ) {
           this.isPortfolioPerformanceChartNoData = false;
 
           this.initPortfolioPerformanceChart(data);
 
-          if (this.areaSeries) {
+          if (this.chart) {
+            ChartUtils.applyChartColorScheme(this.chart, this.colorScheme);
+          }
+        } else {
+          this.isPortfolioPerformanceChartNoData = true;
+          this.portfolioValuesByTime = new Map();
+          this.niftyValuesByTime = new Map();
+          this.sensexValuesByTime = new Map();
+          this.latestPortfolioValue = undefined;
+          this.latestNiftyValue = undefined;
+          this.latestSensexValue = undefined;
+          this.hoveredPortfolioValue = undefined;
+          this.hoveredNiftyValue = undefined;
+          this.hoveredSensexValue = undefined;
+        }
+
+        this.isPortfolioPerformanceChartLoading = false;
+        this.cdr.markForCheck();
+      });
+
+    toObservable(this.activeTotalReturnChartPeriod)
+      .pipe(
+        distinctUntilChanged(),
+        tap(() => {
+          if (this.totalReturnChart) {
+            this.totalReturnChart.clearCrosshairPosition();
+
+            this.totalReturnChart.applyOptions({
+              timeScale: {
+                visible: false,
+              },
+              rightPriceScale: {
+                visible: false,
+              },
+            });
+
+            if (this.totalReturnSeries) {
+              this.totalReturnSeries.setData([]);
+            }
+          }
+
+          this.isTotalReturnChartLoading = true;
+        }),
+        switchMap((period) => dashboardService.getTotalReturnChart(period)),
+        delay(100),
+        untilDestroyed(this),
+      )
+      .subscribe((data) => {
+        if (data.length > 0) {
+          this.isTotalReturnChartNoData = false;
+
+          this.initTotalReturnChart(data);
+
+          if (this.totalReturnSeries) {
             const changeDirection = MarketUtils.getDirection(
               data.length > 1
                 ? data[data.length - 1].value - data[0].value
                 : data[0].value,
             );
 
-            this.areaSeries.applyOptions({
+            this.totalReturnSeries.applyOptions({
               lineColor:
                 changeDirection === Direction.UP ? '#22c55e' : '#ef4444',
               topColor:
@@ -229,14 +342,17 @@ export class DashboardPage {
             });
           }
 
-          if (this.chart) {
-            ChartUtils.applyChartColorScheme(this.chart, this.colorScheme);
+          if (this.totalReturnChart) {
+            ChartUtils.applyChartColorScheme(
+              this.totalReturnChart,
+              this.colorScheme,
+            );
           }
         } else {
-          this.isPortfolioPerformanceChartNoData = true;
+          this.isTotalReturnChartNoData = true;
         }
 
-        this.isPortfolioPerformanceChartLoading = false;
+        this.isTotalReturnChartLoading = false;
         this.cdr.markForCheck();
       });
 
@@ -260,60 +376,28 @@ export class DashboardPage {
           },
           { colorScheme },
         ]) => {
-          const stockCount = stocks.length;
-          const sectorCount = sectors.length;
-          const marketCapCount = marketCaps.length;
-
-          if (stockCount > 0) {
+          if (stocks.length > 0) {
             this.isPortfolioCompositionChartNoData = false;
 
-            const colors = ChartUtils.generateChartColors(
-              stockCount + sectorCount + marketCapCount,
-              colorScheme,
-            );
+            const buildDataset = (
+              labels: string[],
+              data: number[],
+            ): CompositionDataset => ({
+              labels,
+              data,
+              backgroundColor: ChartUtils.generateChartColors(
+                labels.length,
+                colorScheme,
+              ),
+            });
 
-            const stockColors = colors.slice(0, stockCount);
-            const sectorColors = colors.slice(
-              stockCount,
-              stockCount + sectorCount,
-            );
-            const marketCapColors = colors.slice(stockCount + sectorCount);
+            this.compositionDatasets = {
+              stocks: buildDataset(stocks, weight),
+              sectors: buildDataset(sectors, sectorWeights),
+              marketCap: buildDataset(marketCaps, marketCapWeights),
+            };
 
-            const allLabels: string[] = [...stocks, ...sectors, ...marketCaps];
-
-            const stockDataWithPadding: number[] = [
-              ...weight,
-              ...Array(sectorCount + marketCapCount).fill(0),
-            ];
-            const sectorDataWithPadding: number[] = [
-              ...Array(stockCount).fill(0),
-              ...sectorWeights,
-              ...Array(marketCapCount).fill(0),
-            ];
-            const marketCapDataWithPadding: number[] = [
-              ...Array(stockCount + sectorCount).fill(0),
-              ...marketCapWeights,
-            ];
-
-            this.updatePortfolioCompositionChart(
-              stockDataWithPadding,
-              allLabels,
-              [
-                ...stockColors,
-                ...Array(sectorCount + marketCapCount).fill('transparent'),
-              ],
-              sectorDataWithPadding,
-              [
-                ...Array(stockCount).fill('transparent'),
-                ...sectorColors,
-                ...Array(marketCapCount).fill('transparent'),
-              ],
-              marketCapDataWithPadding,
-              [
-                ...Array(stockCount + sectorCount).fill('transparent'),
-                ...marketCapColors,
-              ],
-            );
+            this.updatePortfolioCompositionChart();
           } else {
             this.isPortfolioCompositionChartNoData = true;
           }
@@ -331,22 +415,45 @@ export class DashboardPage {
 
   @HostListener('window:fullscreenchange')
   public onFullscreenChange(): void {
-    if (this.document.fullscreenElement) {
-      this.isPortfolioPerformanceChartInFullscreen = true;
-    } else {
-      this.isPortfolioPerformanceChartInFullscreen = false;
+    const perfContainer =
+      this.portfolioPerformanceChartContainerRef()?.nativeElement;
+    const totalContainer = this.totalReturnChartContainerRef()?.nativeElement;
+    const wasPerfFullscreen = this.isPortfolioPerformanceChartInFullscreen;
+    const wasTotalFullscreen = this.isTotalReturnChartInFullscreen;
+
+    this.isPortfolioPerformanceChartInFullscreen = !!(
+      perfContainer && this.document.fullscreenElement === perfContainer
+    );
+    this.isTotalReturnChartInFullscreen = !!(
+      totalContainer && this.document.fullscreenElement === totalContainer
+    );
+
+    if (this.isPortfolioPerformanceChartInFullscreen || wasPerfFullscreen) {
+      const chartRef = this.portfolioPerformanceChartRef();
+      if (this.chart && chartRef) {
+        this.chart.resize(
+          chartRef.nativeElement.offsetWidth,
+          chartRef.nativeElement.offsetHeight,
+        );
+
+        this.chart.timeScale().fitContent();
+
+        this.setChartPeriod(this.activeChartPeriod());
+      }
     }
 
-    const chartRef = this.portfolioPerformanceChartRef();
-    if (this.chart && chartRef) {
-      this.chart.resize(
-        chartRef.nativeElement.offsetWidth,
-        chartRef.nativeElement.offsetHeight,
-      );
+    if (this.isTotalReturnChartInFullscreen || wasTotalFullscreen) {
+      const chartRef = this.totalReturnChartRef();
+      if (this.totalReturnChart && chartRef) {
+        this.totalReturnChart.resize(
+          chartRef.nativeElement.offsetWidth,
+          chartRef.nativeElement.offsetHeight,
+        );
 
-      this.chart.timeScale().fitContent();
+        this.totalReturnChart.timeScale().fitContent();
 
-      this.setChartPeriod(this.activeChartPeriod());
+        this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
+      }
     }
   }
 
@@ -379,11 +486,67 @@ export class DashboardPage {
     }
   }
 
-  private initPortfolioPerformanceChart(data: ChartData[]): void {
+  public toggleTotalReturnFullscreen(): void {
+    if (this.document.fullscreenElement) {
+      this.document.exitFullscreen();
+    } else {
+      const chartContainerRef = this.totalReturnChartContainerRef();
+      if (chartContainerRef) {
+        chartContainerRef.nativeElement
+          .requestFullscreen()
+          .then(() => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (screen.orientation as any)
+              .lock('landscape')
+              .catch((error: Error) => {
+                this.logger.error(
+                  `An error occurred while trying to lock screen orientation to landscape: ${error.message} (${error.name})`,
+                );
+              });
+
+            this.cdr.markForCheck();
+          })
+          .catch((error: Error) => {
+            this.logger.error(
+              `An error occurred while trying to switch into fullscreen mode: ${error.message} (${error.name})`,
+            );
+          });
+      }
+    }
+  }
+
+  public ngOnDestroy(): void {
+    if (this.chart) {
+      this.chart.unsubscribeCrosshairMove(this.boundCrosshairHandler);
+    }
+  }
+
+  private chartCrosshairMoveEventHandler({ time }: MouseEventParams): void {
+    if (time) {
+      const key =
+        typeof time === 'object'
+          ? `${time.year}-${String(time.month).padStart(2, '0')}-${String(
+              time.day,
+            ).padStart(2, '0')}`
+          : String(time);
+
+      this.hoveredPortfolioValue = this.portfolioValuesByTime.get(key);
+      this.hoveredNiftyValue = this.niftyValuesByTime.get(key);
+      this.hoveredSensexValue = this.sensexValuesByTime.get(key);
+    } else {
+      this.hoveredPortfolioValue = undefined;
+      this.hoveredNiftyValue = undefined;
+      this.hoveredSensexValue = undefined;
+    }
+
+    this.cdr.markForCheck();
+  }
+
+  private initPortfolioPerformanceChart(
+    data: PortfolioPerformanceChartData,
+  ): void {
     const chartRef = this.portfolioPerformanceChartRef();
     if (chartRef?.nativeElement) {
-      const intraDay = this.activeChartPeriod() === Period.ONE_DAY;
-
       if (!this.chart) {
         const container = chartRef.nativeElement;
         this.chart = createChart(container, {
@@ -403,30 +566,72 @@ export class DashboardPage {
           handleScale: false,
           timeScale: {
             lockVisibleTimeRangeOnResize: true,
-            timeVisible: intraDay,
+            timeVisible: false,
             secondsVisible: false,
           },
         });
+
+        this.chart.subscribeCrosshairMove(this.boundCrosshairHandler);
       }
 
-      this.chart.applyOptions({
-        timeScale: {
-          timeVisible: intraDay,
-        },
-      });
-
-      if (!this.areaSeries) {
-        this.areaSeries = this.chart.addSeries(AreaSeries, {
-          lineWidth: 1,
+      if (!this.portfolioSeries) {
+        this.portfolioSeries = this.chart.addSeries(LineSeries, {
+          color: this.portfolioColor,
+          lineWidth: 2,
           lineType: LineType.Curved,
+          priceLineVisible: false,
+          lastValueVisible: false,
         });
       }
 
-      this.areaSeries.applyOptions({
-        lastPriceAnimation: this.isMarketOpen && intraDay ? 1 : 0,
-      });
+      if (!this.niftySeries) {
+        this.niftySeries = this.chart.addSeries(LineSeries, {
+          color: this.niftyBenchmarkColor,
+          lineWidth: 2,
+          lineType: LineType.Curved,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+      }
 
-      this.areaSeries.setData(data);
+      if (!this.sensexSeries) {
+        this.sensexSeries = this.chart.addSeries(LineSeries, {
+          color: this.sensexBenchmarkColor,
+          lineWidth: 2,
+          lineType: LineType.Curved,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        });
+      }
+
+      this.portfolioSeries.setData(data.portfolio);
+      this.niftySeries.setData(data.nifty);
+      this.sensexSeries.setData(data.sensex);
+
+      this.portfolioValuesByTime = new Map(
+        data.portfolio.map((point) => [String(point.time), point.value]),
+      );
+      this.niftyValuesByTime = new Map(
+        data.nifty.map((point) => [String(point.time), point.value]),
+      );
+      this.sensexValuesByTime = new Map(
+        data.sensex.map((point) => [String(point.time), point.value]),
+      );
+      this.latestPortfolioValue =
+        data.portfolio.length > 0
+          ? data.portfolio[data.portfolio.length - 1].value
+          : undefined;
+      this.latestNiftyValue =
+        data.nifty.length > 0
+          ? data.nifty[data.nifty.length - 1].value
+          : undefined;
+      this.latestSensexValue =
+        data.sensex.length > 0
+          ? data.sensex[data.sensex.length - 1].value
+          : undefined;
+      this.hoveredPortfolioValue = undefined;
+      this.hoveredNiftyValue = undefined;
+      this.hoveredSensexValue = undefined;
 
       this.chart.timeScale().fitContent();
 
@@ -434,32 +639,76 @@ export class DashboardPage {
     }
   }
 
-  private updatePortfolioCompositionChart(
-    stockData: number[],
-    labels: string[],
-    stockColors: string[],
-    sectorData: number[],
-    sectorColors: string[],
-    marketCapData: number[],
-    marketCapColors: string[],
-  ) {
-    this.portfolioCompositionChartData.labels = labels;
+  public setCompositionTab(tab: CompositionTab): void {
+    this.activeCompositionTab.set(tab);
+    this.updatePortfolioCompositionChart();
+  }
 
-    this.portfolioCompositionChartData.datasets[0].data = stockData;
+  private updatePortfolioCompositionChart(): void {
+    const activeDataset = this.compositionDatasets[this.activeCompositionTab()];
+
+    this.portfolioCompositionChartData.labels = activeDataset.labels;
+    this.portfolioCompositionChartData.datasets[0].data = activeDataset.data;
     this.portfolioCompositionChartData.datasets[0].backgroundColor =
-      stockColors;
-
-    this.portfolioCompositionChartData.datasets[1].data = sectorData;
-    this.portfolioCompositionChartData.datasets[1].backgroundColor =
-      sectorColors;
-
-    this.portfolioCompositionChartData.datasets[2].data = marketCapData;
-    this.portfolioCompositionChartData.datasets[2].backgroundColor =
-      marketCapColors;
+      activeDataset.backgroundColor;
 
     const chart = this.portfolioCompositionChart();
     if (chart) {
       chart.update();
+    }
+  }
+
+  public setTotalReturnChartPeriod(period: Period): void {
+    if (period) {
+      this.activeTotalReturnChartPeriod.set(period);
+    }
+  }
+
+  private initTotalReturnChart(data: ChartData[]): void {
+    const chartRef = this.totalReturnChartRef();
+    if (chartRef?.nativeElement) {
+      if (!this.totalReturnChart) {
+        this.totalReturnChart = createChart(chartRef.nativeElement, {
+          layout: {
+            attributionLogo: false,
+            background: { color: 'transparent' },
+          },
+          grid: {
+            horzLines: {
+              visible: false,
+            },
+            vertLines: {
+              visible: false,
+            },
+          },
+          handleScroll: false,
+          handleScale: false,
+          timeScale: {
+            lockVisibleTimeRangeOnResize: true,
+            timeVisible: false,
+            secondsVisible: false,
+          },
+        });
+      }
+
+      this.totalReturnChart.applyOptions({
+        timeScale: {
+          timeVisible: false,
+        },
+      });
+
+      if (!this.totalReturnSeries) {
+        this.totalReturnSeries = this.totalReturnChart.addSeries(AreaSeries, {
+          lineWidth: 1,
+          lineType: LineType.Curved,
+        });
+      }
+
+      this.totalReturnSeries.setData(data);
+
+      this.totalReturnChart.timeScale().fitContent();
+
+      this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
     }
   }
 }

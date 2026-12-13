@@ -18,6 +18,12 @@ export interface PeerChartData {
   data: ChartData[];
 }
 
+export interface PortfolioPerformanceChartData {
+  portfolio: ChartData[];
+  nifty: ChartData[];
+  sensex: ChartData[];
+}
+
 export enum ChartType {
   BAR = 'bar',
   BUBBLE = 'bubble',

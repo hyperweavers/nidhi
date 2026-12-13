@@ -58,8 +58,7 @@
     </div>
     }
   </div>
-  }
-
+  } @if (hasPortfolio) {
   <!-- Portfolio Performance Chart Section -->
   <div
     #portfolioPerformanceChartContainer
@@ -70,30 +69,20 @@
       class="relative flex flex-1 flex-col bg-white py-4 dark:bg-gray-800"
       [ngClass]="isPortfolioPerformanceChartInFullscreen ? 'pe-4' : 'shadow-sm rounded-md border border-gray-200 dark:border-gray-700'"
     >
-      <div class="flex max-w-full px-4 pb-4">
-        <!-- Title & Range Selector -->
+      <div class="flex max-w-full flex-col px-4 pb-4">
         <div class="flex flex-1 flex-col justify-between md:flex-row">
           <h3 class="text-base font-normal text-gray-500 dark:text-gray-400">
-            Portfolio Performance
+            Portfolio vs Benchmarks
           </h3>
 
           <div
-            class="mt-2 inline-flex h-8 justify-end rounded-md shadow-xs md:mt-0"
+            class="mt-2 inline-flex h-8 justify-center rounded-md shadow-xs md:mt-0 md:justify-end"
             role="group"
           >
             <button
-              (click)="setChartPeriod(Period.ONE_DAY)"
-              type="button"
-              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center rounded-s-md border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
-              [ngClass]="activeChartPeriod() === Period.ONE_DAY ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
-            >
-              1D
-            </button>
-
-            <button
               (click)="setChartPeriod(Period.ONE_WEEK)"
               type="button"
-              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center rounded-s-md border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
               [ngClass]="activeChartPeriod() === Period.ONE_WEEK ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
             >
               1W
@@ -144,6 +133,54 @@
               5Y
             </button>
           </div>
+        </div>
+
+        <div
+          class="mt-3 flex flex-row justify-center gap-x-4 gap-y-1 text-xs text-gray-500 md:mt-0 md:justify-start dark:text-gray-400"
+        >
+          @if (portfolioValuesByTime.size > 0) {
+          <span class="flex flex-col items-center">
+            <span class="flex items-center gap-1.5 whitespace-nowrap"
+              ><span
+                class="size-2 rounded-full"
+                [style.backgroundColor]="portfolioColor"
+              ></span>
+              Portfolio:</span
+            ><span
+              [ngClass]="(hoveredPortfolioValue ?? latestPortfolioValue ?? 0) >= 0 ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+              >{{ (hoveredPortfolioValue ?? latestPortfolioValue) |
+              valueOrPlaceholder:'1.2-2' }}%</span
+            >
+          </span>
+          } @if (niftyValuesByTime.size > 0) {
+          <span class="flex flex-col items-center">
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                class="size-2 rounded-full"
+                [style.backgroundColor]="niftyBenchmarkColor"
+              ></span>
+              Nifty 50:</span
+            ><span
+              [ngClass]="(hoveredNiftyValue ?? latestNiftyValue ?? 0) >= 0 ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+              >{{ (hoveredNiftyValue ?? latestNiftyValue) |
+              valueOrPlaceholder:'1.2-2' }}%</span
+            >
+          </span>
+          } @if (sensexValuesByTime.size > 0) {
+          <span class="flex flex-col items-center">
+            <span class="flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                class="size-2 rounded-full"
+                [style.backgroundColor]="sensexBenchmarkColor"
+              ></span>
+              BSE Sensex:</span
+            ><span
+              [ngClass]="(hoveredSensexValue ?? latestSensexValue ?? 0) >= 0 ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+              >{{ (hoveredSensexValue ?? latestSensexValue) |
+              valueOrPlaceholder:'1.2-2' }}%</span
+            >
+          </span>
+          }
         </div>
       </div>
 
@@ -251,14 +288,230 @@
       </div>
     </div>
   </div>
+  @if (hasPortfolio) {
+  <!-- Portfolio Total Return Chart Section -->
+  <div
+    #totalReturnChartContainer
+    class="flex flex-col"
+    [class.py-4]="!isTotalReturnChartInFullscreen"
+  >
+    <div
+      class="relative flex flex-1 flex-col bg-white py-4 dark:bg-gray-800"
+      [ngClass]="isTotalReturnChartInFullscreen ? 'pe-4' : 'shadow-sm rounded-md border border-gray-200 dark:border-gray-700'"
+    >
+      <div class="flex max-w-full px-4 pb-4">
+        <div class="flex flex-1 flex-col justify-between md:flex-row">
+          <h3 class="text-base font-normal text-gray-500 dark:text-gray-400">
+            Portfolio Total Return
+          </h3>
 
+          <div
+            class="mt-2 inline-flex h-8 justify-center rounded-md shadow-xs md:mt-0 md:justify-end"
+            role="group"
+          >
+            <button
+              (click)="setTotalReturnChartPeriod(Period.ONE_WEEK)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center rounded-s-md border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.ONE_WEEK ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              1W
+            </button>
+
+            <button
+              (click)="setTotalReturnChartPeriod(Period.ONE_MONTH)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.ONE_MONTH ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              1M
+            </button>
+
+            <button
+              (click)="setTotalReturnChartPeriod(Period.THREE_MONTHS)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.THREE_MONTHS ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              3M
+            </button>
+
+            <button
+              (click)="setTotalReturnChartPeriod(Period.SIX_MONTHS)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.SIX_MONTHS ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              6M
+            </button>
+
+            <button
+              (click)="setTotalReturnChartPeriod(Period.ONE_YEAR)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center border border-r-0 border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.ONE_YEAR ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              1Y
+            </button>
+
+            <button
+              (click)="setTotalReturnChartPeriod(Period.FIVE_YEAR)"
+              type="button"
+              class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 w-8 items-center justify-center rounded-e-md border border-gray-200 text-xs focus:z-10 focus:ring-2 dark:border-gray-700"
+              [ngClass]="activeTotalReturnChartPeriod() === Period.FIVE_YEAR ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+            >
+              5Y
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        #totalReturnChart
+        [ngClass]="isTotalReturnChartInFullscreen ? 'flex-1' : 'w-full h-80'"
+      >
+        @if (isTotalReturnChartLoading) {
+        <div
+          class="flex h-full flex-1 items-center justify-center"
+          role="status"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
+            viewBox="0 0 100 101"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
+              fill="currentColor"
+            />
+            <path
+              d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
+              fill="currentFill"
+            />
+          </svg>
+          <span class="sr-only">Loading...</span>
+        </div>
+        } @if (isTotalReturnChartNoData) {
+        <div
+          class="flex h-full flex-col items-center justify-center text-gray-500 dark:text-gray-400"
+          role="status"
+        >
+          <svg
+            class="mx-auto mb-4 h-12 w-12"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 20 20"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M10 11V6m0 8h.01M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+            />
+          </svg>
+
+          <span>No Data</span>
+        </div>
+        }
+      </div>
+
+      <div
+        class="absolute"
+        [ngClass]="isTotalReturnChartInFullscreen ? 'block bottom-2 right-3' : 'block sm:hidden bottom-1 right-1'"
+      >
+        <button
+          (click)="toggleTotalReturnFullscreen()"
+          type="button"
+          class="rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
+        >
+          @if (isTotalReturnChartInFullscreen) {
+          <span class="sr-only">Minimize</span>
+
+          <svg
+            class="h-6 w-6"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M5 9h4m0 0V5m0 4L4 4m15 5h-4m0 0V5m0 4 5-5M5 15h4m0 0v4m0-4-5 5m15-5h-4m0 0v4m0-4 5 5"
+            />
+          </svg>
+          } @else {
+          <span class="sr-only">Expand</span>
+
+          <svg
+            class="h-6 w-6"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M8 4H4m0 0v4m0-4 5 5m7-5h4m0 0v4m0-4-5 5M8 20H4m0 0v-4m0 4 5-5m7 5h4m0 0v-4m0 4-5-5"
+            />
+          </svg>
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+  } } @if (hasPortfolio) {
   <!-- Portfolio Composition Chart Section -->
   <div
     class="relative w-full rounded-md border border-gray-200 bg-white py-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
   >
-    <h3 class="px-4 text-base font-normal text-gray-500 dark:text-gray-400">
-      Portfolio Composition
-    </h3>
+    <div class="flex flex-1 flex-col justify-between px-4 pb-4 md:flex-row">
+      <h3 class="text-base font-normal text-gray-500 dark:text-gray-400">
+        Portfolio Composition
+      </h3>
+
+      <div
+        class="mt-2 inline-flex h-8 justify-center rounded-md shadow-xs md:mt-0 md:justify-end"
+        role="group"
+        aria-label="Composition type"
+      >
+        <button
+          (click)="setCompositionTab('stocks')"
+          type="button"
+          class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 items-center justify-center rounded-s-md border border-r-0 border-gray-200 px-3 text-xs whitespace-nowrap focus:z-10 focus:ring-2 dark:border-gray-700"
+          [ngClass]="activeCompositionTab() === 'stocks' ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+        >
+          Stocks
+        </button>
+
+        <button
+          (click)="setCompositionTab('sectors')"
+          type="button"
+          class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 items-center justify-center border border-r-0 border-gray-200 px-3 text-xs whitespace-nowrap focus:z-10 focus:ring-2 dark:border-gray-700"
+          [ngClass]="activeCompositionTab() === 'sectors' ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+        >
+          Sectors
+        </button>
+
+        <button
+          (click)="setCompositionTab('marketCap')"
+          type="button"
+          class="focus:ring-primary-700 dark:focus:ring-primary-500 inline-flex h-8 items-center justify-center rounded-e-md border border-gray-200 px-3 text-xs whitespace-nowrap focus:z-10 focus:ring-2 dark:border-gray-700"
+          [ngClass]="activeCompositionTab() === 'marketCap' ? 'bg-primary-700 text-white dark:bg-primary-600' : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-white hover:bg-gray-100 hover:text-primary-700 dark:hover:bg-gray-700 dark:hover:text-primary-500 focus:text-primary-700 dark:focus:text-primary-500'"
+        >
+          Market Cap
+        </button>
+      </div>
+    </div>
 
     <div class="h-80">
       <canvas
@@ -314,7 +567,7 @@
       }
     </div>
   </div>
-  } @else {
+  } } @else {
   <div class="flex flex-1 items-center justify-center" role="status">
     <svg
       aria-hidden="true"

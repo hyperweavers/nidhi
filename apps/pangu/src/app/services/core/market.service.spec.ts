@@ -645,6 +645,33 @@ describe('MarketService', () => {
       expect(result[0].change).toBeUndefined();
     }));
 
+    it('should keep the last close when the final date is duplicated', fakeAsync(() => {
+      let result: any;
+      service
+        .getHistoricalChart('comp-123', ChartCategory.STOCK)
+        .pipe(take(1))
+        .subscribe((s) => {
+          result = s;
+        });
+      httpMock
+        .expectOne((req) => req.url.includes('history'))
+        .flush({
+          ...mockHistory,
+          dates: ['2024-01-11', '2024-01-12', '2024-01-12'],
+          o: [100, 105, 115],
+          c: [100, 110, 121],
+          h: [112, 115, 125],
+          l: [98, 108, 118],
+          v: [1000, 1000, 0],
+        });
+      tick();
+
+      expect(result.length).toBe(2);
+      expect(result[1].value).toBe(121);
+      expect(result[1].close).toBe(121);
+      expect(result[1].change?.percentage).toBeCloseTo(21, 6);
+    }));
+
     it('should set red line color for downward trend', fakeAsync(() => {
       let result: any;
       const downHistory = {

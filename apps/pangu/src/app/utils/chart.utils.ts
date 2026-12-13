@@ -11,6 +11,9 @@ import { ColorScheme } from '../models/settings';
 
 export class ChartUtils {
   public static readonly colorGray = '#9CA3AF';
+  public static readonly colorBlue = '#0066CC';
+  public static readonly colorGreen = '#63993D';
+  public static readonly colorYellow = '#FACA15';
   public static readonly defaultColor = '#707070';
 
   public static readonly defaultDoughnutChartDataset: ChartDataset<

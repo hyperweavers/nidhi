@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, timeout } from 'rxjs';
+import { firstValueFrom, of, throwError, timeout } from 'rxjs';
 
 import { PeerChartData, Period } from '../models/chart';
 import { Direction, ExchangeName } from '../models/market';
@@ -168,6 +168,7 @@ describe('DashboardService', () => {
       ),
       getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
       getHistoricPeerChart: jest.fn().mockReturnValue(of([])),
+      getHistoricalChart: jest.fn().mockReturnValue(of([])),
     };
 
     mockPortfolioService = {
@@ -272,6 +273,7 @@ describe('DashboardService', () => {
               getMainIndices: jest.fn().mockReturnValue(of([])),
               getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
               getHistoricPeerChart: jest.fn().mockReturnValue(of([])),
+              getHistoricalChart: jest.fn().mockReturnValue(of([])),
             },
           },
           { provide: PortfolioService, useValue: mockPortfolioService },
@@ -282,14 +284,15 @@ describe('DashboardService', () => {
       const data = await firstValueFrom(
         service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
       );
-      expect(data).toEqual([]);
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
     });
 
-    it('should call getIntraDayPeerChart for ONE_DAY period', async () => {
+    it('should treat ONE_DAY as ONE_WEEK for the peer chart', async () => {
       const mockChartService = {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
         getHistoricPeerChart: jest.fn().mockReturnValue(of([])),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -305,10 +308,15 @@ describe('DashboardService', () => {
       });
       service = TestBed.inject(DashboardService);
 
-      await firstValueFrom(
+      const data = await firstValueFrom(
         service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
       );
-      expect(mockChartService.getIntraDayPeerChart).toHaveBeenCalled();
+      expect(mockChartService.getIntraDayPeerChart).not.toHaveBeenCalled();
+      expect(mockChartService.getHistoricPeerChart).toHaveBeenCalledWith(
+        ['RELIANCE', 'TCS'],
+        Period.ONE_WEEK,
+      );
+      expect(data.portfolio).toEqual([]);
     });
 
     it('should call getHistoricPeerChart for non-ONE_DAY period', async () => {
@@ -316,6 +324,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
         getHistoricPeerChart: jest.fn().mockReturnValue(of([])),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -375,6 +384,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
         getHistoricPeerChart: jest.fn().mockReturnValue(of([])),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -393,7 +403,7 @@ describe('DashboardService', () => {
       const data = await firstValueFrom(
         service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
       );
-      expect(data).toEqual([]);
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
       expect(mockChartService.getIntraDayPeerChart).not.toHaveBeenCalled();
     });
 
@@ -406,6 +416,7 @@ describe('DashboardService', () => {
         getHistoricPeerChart: jest
           .fn()
           .mockReturnValue(of([] as PeerChartData[])),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -422,9 +433,9 @@ describe('DashboardService', () => {
       service = TestBed.inject(DashboardService);
 
       const data = await firstValueFrom(
-        service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
-      expect(data).toEqual([]);
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
     });
 
     it('should process peer chart data and calculate portfolio changes', async () => {
@@ -503,6 +514,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
         getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -522,14 +534,19 @@ describe('DashboardService', () => {
         service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
 
-      expect(data.length).toBe(2);
-      expect(data[0].time).toBe(chartDate1);
-      expect(data[1].time).toBe(chartDate2);
-      expect(data[0].value).toBeGreaterThan(0);
-      expect(data[1].value).toBeGreaterThan(0);
+      expect(data.portfolio.length).toBe(2);
+      expect(data.portfolio[0].time).toBe(chartDate1);
+      expect(data.portfolio[1].time).toBe(chartDate2);
+      // TWR series starts at 0%; final interval ends at live quotes:
+      // (15 x 2780.5 + 8 x 3850) vs first-date value (15 x 2700 + 8 x 3800)
+      expect(data.portfolio[0].value).toBe(0);
+      expect(data.portfolio[1].value).toBeCloseTo(
+        (72507.5 / 70900 - 1) * 100,
+        6,
+      );
     });
 
-    it('should forward-fill missing peer prices and match the card at the final point', async () => {
+    it('should forward-fill missing peer prices in the TWR series', async () => {
       const now = Date.now();
       const chartDates = [5, 4, 3].map((daysAgo) =>
         new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
@@ -559,6 +576,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
         getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -578,20 +596,14 @@ describe('DashboardService', () => {
         service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
 
-      expect(data.length).toBe(3);
-      const investment = mockPortfolio.investment;
-      // Middle date: RELIANCE peer price, TCS forward-filled from first date
-      const middleExpected =
-        ((15 * 2750 + 8 * 3800 - investment) / investment) * 100;
-      expect(data[1].value).toBeCloseTo(middleExpected, 2);
-      // Final date: live quotes (RELIANCE 2780.5, TCS 3850) instead of peer
-      // prices, so the endpoint equals the portfolio card total percentage
-      const finalExpected =
-        ((mockPortfolio.marketValue - investment) / investment) * 100;
-      expect(data[2].value).toBeCloseTo(finalExpected, 2);
-      expect(data[2].value).toBeCloseTo(
-        mockPortfolio.totalProfitLoss.percentage,
-        2,
+      expect(data.portfolio.length).toBe(3);
+      // Values: V1 = 15x2700 + 8x3800 = 70900 (TCS forward-filled onward);
+      // V2 = 15x2750 + 8x3800 = 71650; final numerator at live quotes = 72507.5
+      expect(data.portfolio[0].value).toBe(0);
+      expect(data.portfolio[1].value).toBeCloseTo((71650 / 70900 - 1) * 100, 6);
+      expect(data.portfolio[2].value).toBeCloseTo(
+        ((71650 / 70900) * (72507.5 / 71650) - 1) * 100,
+        6,
       );
     });
 
@@ -623,6 +635,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
         getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -642,14 +655,15 @@ describe('DashboardService', () => {
         service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
 
-      const investment = mockPortfolio.investment;
-      const firstExpected =
-        ((15 * 2700 + 8 * 3800 - investment) / investment) * 100;
-      expect(data.length).toBe(2);
-      expect(data[0].value).toBeCloseTo(firstExpected, 2);
+      expect(data.portfolio.length).toBe(2);
+      expect(data.portfolio[0].value).toBe(0);
+      expect(data.portfolio[1].value).toBeCloseTo(
+        (72507.5 / 70900 - 1) * 100,
+        6,
+      );
     });
 
-    it('should price the final chart point from current holdings state', async () => {
+    it('should chain the final TWR point from live quotes on previous quantities', async () => {
       const now = Date.now();
       const chartDates = [5, 3].map((daysAgo) =>
         new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
@@ -680,7 +694,8 @@ describe('DashboardService', () => {
             scripCode: { nse: 'AAA' },
             vendorCode: { etm: { primary: 'comp-aaa', chart: 'AAA' } },
             quote: {
-              nse: {
+              // BSE-only quote exercises the live-price BSE fallback
+              bse: {
                 price: 150,
                 change: { direction: Direction.UP, percentage: 0, value: 0 },
               },
@@ -744,6 +759,7 @@ describe('DashboardService', () => {
         getMainIndices: jest.fn().mockReturnValue(of([])),
         getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
         getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -763,18 +779,16 @@ describe('DashboardService', () => {
         service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
 
-      expect(data.length).toBe(2);
-      // First point: as-of replay (AAA 10 @ 120, BBB 5 @ 1000, investment 6000)
-      expect(data[0].value).toBeCloseTo(
-        ((10 * 120 + 5 * 1000 - 6000) / 6000) * 100,
-        2,
-      );
-      // Final point: current holdings state matching the card inputs — the
-      // recent AAA buy counts and unquoted BBB contributes investment only
-      expect(data[1].value).toBeCloseTo(((3000 - 8000) / 8000) * 100, 2);
-      expect(data[1].value).toBeCloseTo(
-        portfolio.totalProfitLoss.percentage,
-        2,
+      expect(data.portfolio.length).toBe(2);
+      expect(data.portfolio[0].value).toBe(0);
+      // Final interval: previous quantities (AAA 10, BBB 5) at live prices
+      // (AAA quote 150; BBB has no quote, falls back to final peer price
+      // 1100) over the first-date value (10x120 + 5x1000 = 6200). The AAA
+      // buy after the last peer date is excluded from the numerator, so
+      // it cannot distort the return.
+      expect(data.portfolio[1].value).toBeCloseTo(
+        ((10 * 150 + 5 * 1100) / 6200 - 1) * 100,
+        6,
       );
     });
 
@@ -787,6 +801,7 @@ describe('DashboardService', () => {
         getHistoricPeerChart: jest
           .fn()
           .mockReturnValue(of(undefined as unknown as PeerChartData[])),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
       };
 
       TestBed.resetTestingModule();
@@ -803,9 +818,453 @@ describe('DashboardService', () => {
       service = TestBed.inject(DashboardService);
 
       const data = await firstValueFrom(
-        service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
       );
-      expect(data).toEqual([]);
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
+    });
+  });
+
+  describe('getPortfolioChart benchmarks', () => {
+    const now = Date.now();
+    const chartDates = [5, 4, 3].map((daysAgo) =>
+      new Date(now - 86400000 * daysAgo).toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Kolkata',
+      }),
+    );
+    const peerChartData: PeerChartData[] = [
+      {
+        symbol: 'RELIANCE',
+        data: chartDates.map((time, i) => ({ time, value: 2700 + i * 50 })),
+      },
+      {
+        symbol: 'TCS',
+        data: chartDates.map((time, i) => ({ time, value: 3800 + i * 50 })),
+      },
+    ];
+
+    function createServiceWithBenchmarks(
+      getHistoricalChart: (id: string) => unknown,
+    ): void {
+      const mockChartService = {
+        getMainIndices: jest.fn().mockReturnValue(of([])),
+        getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricPeerChart: jest.fn().mockReturnValue(of(peerChartData)),
+        getHistoricalChart: jest.fn(getHistoricalChart),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          { provide: MarketService, useValue: mockChartService },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(mockPortfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+    }
+
+    it('should align daily benchmarks onto portfolio dates and rebase to the portfolio start', async () => {
+      createServiceWithBenchmarks((id) =>
+        id === '2369'
+          ? of([
+              // Raw closes (getHistoricalChart returns unrebased values);
+              // alignment converts them to % from the portfolio start
+              { time: chartDates[0], value: 200 },
+              { time: chartDates[1], value: 204.2 },
+              { time: chartDates[2], value: 211.1 },
+            ])
+          : of([
+              { time: chartDates[0], value: 100 },
+              { time: chartDates[2], value: 125 },
+            ]),
+      );
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      expect(data.portfolio.length).toBe(3);
+      expect(data.nifty.map((point) => point.time)).toEqual(chartDates);
+      expect(data.nifty[0].value).toBeCloseTo(0, 6);
+      expect(data.nifty[1].value).toBeCloseTo((204.2 / 200 - 1) * 100, 6);
+      expect(data.nifty[2].value).toBeCloseTo((211.1 / 200 - 1) * 100, 6);
+      // Sensex has no middle point: forward-filled from the first date
+      expect(data.sensex).toEqual([
+        { time: chartDates[0], value: 0 },
+        { time: chartDates[1], value: 0 },
+        { time: chartDates[2], value: 25 },
+      ]);
+    });
+
+    it('should hide only the failed benchmark line', async () => {
+      createServiceWithBenchmarks((id) =>
+        id === '2369'
+          ? of([{ time: chartDates[0], value: 101 }])
+          : throwError(() => new Error('benchmark failed')),
+      );
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      expect(data.portfolio.length).toBe(3);
+      // The single nifty point forward-fills across the portfolio dates
+      // and is then rebased to the first portfolio date (0%)
+      expect(data.nifty).toEqual([
+        { time: chartDates[0], value: 0 },
+        { time: chartDates[1], value: 0 },
+        { time: chartDates[2], value: 0 },
+      ]);
+      expect(data.sensex).toEqual([]);
+    });
+
+    it('should exclude mid-window purchases from the TWR return', async () => {
+      const aaaPeer: PeerChartData[] = [
+        {
+          symbol: 'AAA',
+          data: [
+            { time: chartDates[0], value: 120 },
+            { time: chartDates[1], value: 130 },
+            { time: chartDates[2], value: 150 },
+          ],
+        },
+      ];
+      const portfolio: Portfolio = {
+        holdings: [
+          {
+            id: 'h1',
+            name: 'AAA Co',
+            scripCode: { nse: 'AAA' },
+            vendorCode: { etm: { primary: 'comp-aaa', chart: 'AAA' } },
+            // No quote: the final live price (160) must be derived from
+            // marketValue / quantity (3200 / 20)
+            quote: undefined,
+            transactions: [
+              {
+                id: 'tx1',
+                type: TransactionType.BUY,
+                date: now - 86400000 * 60,
+                quantity: 10,
+                price: 100,
+              },
+              {
+                id: 'tx2',
+                type: TransactionType.BUY,
+                // On the middle chart date (midnight grid timestamp)
+                date: new Date(chartDates[1]).getTime(),
+                quantity: 10,
+                price: 200,
+              },
+            ],
+            quantity: 20,
+            investment: 3000,
+            marketValue: 3200,
+          } as Holding,
+          {
+            // No chart symbol: must be skipped by the price lookups
+            id: 'h2',
+            name: 'No Chart Co',
+            scripCode: {},
+            vendorCode: { etm: { primary: 'comp-nochart' } },
+            transactions: [],
+            quantity: 0,
+            investment: 0,
+            marketValue: 0,
+          } as Holding,
+        ],
+        investment: 3000,
+        marketValue: 3200,
+        dayProfitLoss: { direction: Direction.UP, percentage: 0, value: 0 },
+        totalProfitLoss: {
+          direction: Direction.UP,
+          percentage: 6.67,
+          value: 200,
+        },
+        dayAdvance: { percentage: 0, value: 0 },
+        dayDecline: { percentage: 0, value: 0 },
+        totalAdvance: { percentage: 0, value: 0 },
+        totalDecline: { percentage: 0, value: 0 },
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          {
+            provide: MarketService,
+            useValue: {
+              getMainIndices: jest.fn().mockReturnValue(of([])),
+              getHistoricPeerChart: jest.fn().mockReturnValue(of(aaaPeer)),
+              getHistoricalChart: jest.fn().mockReturnValue(of([])),
+            },
+          },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(portfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      // Unitized chaining: 120 -> 130 on the original 10 shares, then
+      // 130 -> live 160 on 20 shares: 1.0833 x 1.2308 - 1 = +33.33%,
+      // i.e. exactly the 120 -> 160 price move. The mid-window purchase
+      // at 200 creates no artificial jump.
+      expect(data.portfolio.map((point) => point.value)).toEqual([
+        0,
+        expect.closeTo((130 / 120 - 1) * 100, 6),
+        expect.closeTo(((130 / 120) * (160 / 130) - 1) * 100, 6),
+      ]);
+    });
+
+    it('should restart the TWR index when the first purchase is inside the window', async () => {
+      const aaaPeer: PeerChartData[] = [
+        {
+          symbol: 'AAA',
+          data: [
+            { time: chartDates[0], value: 100 },
+            { time: chartDates[1], value: 110 },
+            { time: chartDates[2], value: 121 },
+          ],
+        },
+      ];
+      const portfolio: Portfolio = {
+        holdings: [
+          {
+            id: 'h1',
+            name: 'AAA Co',
+            scripCode: { nse: 'AAA' },
+            vendorCode: { etm: { primary: 'comp-aaa', chart: 'AAA' } },
+            quote: {
+              nse: {
+                price: 133,
+                change: {
+                  direction: Direction.UP,
+                  percentage: 0,
+                  value: 0,
+                },
+              },
+            },
+            transactions: [
+              {
+                id: 'tx1',
+                type: TransactionType.BUY,
+                // Just after the first chart date (midnight grid point),
+                // so the window starts with no capital deployed
+                date: new Date(chartDates[0]).getTime() + 1000,
+                quantity: 10,
+                price: 100,
+              },
+            ],
+            quantity: 10,
+            investment: 1000,
+            marketValue: 1330,
+          } as Holding,
+        ],
+        investment: 1000,
+        marketValue: 1330,
+        dayProfitLoss: { direction: Direction.UP, percentage: 0, value: 0 },
+        totalProfitLoss: {
+          direction: Direction.UP,
+          percentage: 33,
+          value: 330,
+        },
+        dayAdvance: { percentage: 0, value: 0 },
+        dayDecline: { percentage: 0, value: 0 },
+        totalAdvance: { percentage: 0, value: 0 },
+        totalDecline: { percentage: 0, value: 0 },
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          {
+            provide: MarketService,
+            useValue: {
+              getMainIndices: jest.fn().mockReturnValue(of([])),
+              getHistoricPeerChart: jest.fn().mockReturnValue(of(aaaPeer)),
+              getHistoricalChart: jest.fn().mockReturnValue(of([])),
+            },
+          },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(portfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      // First point: no holdings yet (0%). Second point restarts the
+      // index after the purchase (still 0%). Final: live 133 vs the
+      // second-date value 1100 (10 x 110) = +20.909%.
+      expect(data.portfolio[0].value).toBe(0);
+      expect(data.portfolio[1].value).toBe(0);
+      expect(data.portfolio[2].value).toBeCloseTo((1330 / 1100 - 1) * 100, 6);
+    });
+  });
+
+  describe('getTotalReturnChart', () => {
+    const totalReturnPeerData: PeerChartData[] = [
+      {
+        symbol: 'RELIANCE',
+        data: [
+          { time: '2024-01-01', value: 2700 },
+          { time: '2024-01-02', value: 2750 },
+        ],
+      },
+      {
+        symbol: 'TCS',
+        data: [
+          { time: '2024-01-01', value: 3800 },
+          { time: '2024-01-02', value: 3850 },
+        ],
+      },
+    ];
+
+    function createTotalReturnService(
+      portfolioValue: Portfolio,
+      peerData: PeerChartData[],
+    ): {
+      getIntraDayPeerChart: jest.Mock;
+      getHistoricPeerChart: jest.Mock;
+    } {
+      const mockChartService = {
+        getMainIndices: jest.fn().mockReturnValue(of([])),
+        getIntraDayPeerChart: jest.fn().mockReturnValue(of(peerData)),
+        getHistoricPeerChart: jest.fn().mockReturnValue(of(peerData)),
+        getHistoricalChart: jest.fn().mockReturnValue(of([])),
+      };
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          { provide: MarketService, useValue: mockChartService },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(portfolioValue) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      return mockChartService;
+    }
+
+    it('should return empty when there is no portfolio', async () => {
+      createTotalReturnService(
+        null as unknown as Portfolio,
+        totalReturnPeerData,
+      );
+
+      await expect(
+        firstValueFrom(
+          service.getTotalReturnChart(Period.ONE_DAY).pipe(timeout(3000)),
+        ),
+      ).resolves.toEqual([]);
+    });
+
+    it('should treat ONE_DAY as ONE_WEEK and match the card at the final point', async () => {
+      const mockChartService = createTotalReturnService(
+        mockPortfolio,
+        totalReturnPeerData,
+      );
+
+      const data = await firstValueFrom(
+        service.getTotalReturnChart(Period.ONE_DAY).pipe(timeout(3000)),
+      );
+
+      expect(mockChartService.getIntraDayPeerChart).not.toHaveBeenCalled();
+      expect(mockChartService.getHistoricPeerChart).toHaveBeenCalledWith(
+        ['RELIANCE', 'TCS'],
+        Period.ONE_WEEK,
+      );
+      expect(data).toHaveLength(2);
+      expect(data[1].value).toBeCloseTo(((72507.5 - 66860) / 66860) * 100, 2);
+      expect(data[1].value).toBeCloseTo(
+        mockPortfolio.totalProfitLoss.percentage,
+        2,
+      );
+    });
+
+    it('should use the historic peer chart for non-1D periods', async () => {
+      const mockChartService = createTotalReturnService(
+        mockPortfolio,
+        totalReturnPeerData,
+      );
+
+      const data = await firstValueFrom(
+        service.getTotalReturnChart(Period.ONE_MONTH).pipe(timeout(3000)),
+      );
+
+      expect(mockChartService.getHistoricPeerChart).toHaveBeenCalledWith(
+        ['RELIANCE', 'TCS'],
+        Period.ONE_MONTH,
+      );
+      expect(data).toHaveLength(2);
+    });
+
+    it('should return empty when holdings have no chart codes', async () => {
+      const portfolioNoChart: Portfolio = {
+        ...mockPortfolio,
+        holdings: [
+          {
+            ...mockPortfolio.holdings[0],
+            vendorCode: { etm: { primary: 'comp-123' } },
+          },
+        ],
+      };
+      const mockChartService = createTotalReturnService(
+        portfolioNoChart,
+        totalReturnPeerData,
+      );
+
+      await expect(
+        firstValueFrom(
+          service.getTotalReturnChart(Period.ONE_MONTH).pipe(timeout(3000)),
+        ),
+      ).resolves.toEqual([]);
+      expect(mockChartService.getHistoricPeerChart).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('hasHoldings$', () => {
+    it('should emit true when portfolio has holdings', async () => {
+      await expect(firstValueFrom(service.hasHoldings$)).resolves.toBe(true);
+    });
+
+    it('should emit false when portfolio has no holdings', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          {
+            provide: MarketService,
+            useValue: {
+              getMainIndices: jest.fn().mockReturnValue(of([])),
+            },
+          },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of({ ...mockPortfolio, holdings: [] }) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      await expect(firstValueFrom(service.hasHoldings$)).resolves.toBe(false);
     });
   });
 
@@ -854,201 +1313,6 @@ describe('DashboardService', () => {
       expect(composition.stocks).toEqual([]);
       expect(composition.weight).toEqual([]);
       expect(composition.sectors).toEqual([]);
-    });
-  });
-
-  describe('calculatePortfolioChangeAtDate (private)', () => {
-    const baseTimestamp = new Date('2024-01-20').getTime();
-
-    it('should calculate positive change when price map has all symbols', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'RELIANCE',
-          vendorCode: { etm: { chart: 'RELIANCE' } },
-          transactions: [
-            {
-              id: 'tx1',
-              type: TransactionType.BUY,
-              date: new Date('2024-01-05').getTime(),
-              quantity: 10,
-              price: 2500,
-              charges: 20,
-            },
-          ],
-        } as Holding,
-      ];
-      const priceMap = new Map<string, number>([['RELIANCE', 2700]]);
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-      const expectedChange =
-        ((2700 * 10 - (10 * 2500 + 20)) / (10 * 2500 + 20)) * 100;
-      expect(result).toBeCloseTo(expectedChange, 2);
-    });
-
-    it('should handle missing symbol in price map by using price 0', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'RELIANCE',
-          vendorCode: { etm: { chart: 'RELIANCE' } },
-          transactions: [
-            {
-              id: 'tx1',
-              type: TransactionType.BUY,
-              date: new Date('2024-01-05').getTime(),
-              quantity: 10,
-              price: 2500,
-              charges: 20,
-            },
-          ],
-        } as Holding,
-      ];
-      const priceMap = new Map<string, number>();
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-      const investment = 10 * 2500 + 20;
-      const expectedChange = ((0 - investment) / investment) * 100;
-      expect(result).toBeCloseTo(expectedChange, 2);
-    });
-
-    it('should return 0 when portfolio investment is 0', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'RELIANCE',
-          vendorCode: { etm: { chart: 'RELIANCE' } },
-          transactions: [],
-        } as Holding,
-      ];
-      const priceMap = new Map<string, number>();
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-      expect(result).toBe(0);
-    });
-
-    it('should handle holdings with zero quantity at date', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'RELIANCE',
-          vendorCode: { etm: { chart: 'RELIANCE' } },
-          transactions: [
-            {
-              id: 'tx1',
-              type: TransactionType.BUY,
-              date: baseTimestamp + 86400000,
-              quantity: 10,
-              price: 2500,
-              charges: 20,
-            },
-          ],
-        } as Holding,
-      ];
-      const priceMap = new Map<string, number>([['RELIANCE', 2700]]);
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-      expect(result).toBe(0);
-    });
-
-    it('should exclude sold-out holding residual from investment after exit', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'RELIANCE',
-          vendorCode: { etm: { chart: 'RELIANCE' } },
-          transactions: [
-            {
-              id: 'tx1',
-              type: TransactionType.BUY,
-              date: new Date('2024-01-05').getTime(),
-              quantity: 10,
-              price: 2500,
-              charges: 20,
-            },
-          ],
-        } as Holding,
-        {
-          id: 'h2',
-          name: 'EXITED',
-          vendorCode: { etm: { chart: 'EXITED' } },
-          transactions: [
-            {
-              id: 'tx2',
-              type: TransactionType.BUY,
-              date: new Date('2024-01-05').getTime(),
-              quantity: 10,
-              price: 100,
-            },
-            {
-              id: 'tx3',
-              type: TransactionType.SELL,
-              date: new Date('2024-01-10').getTime(),
-              quantity: 10,
-              price: 120,
-            },
-          ],
-        } as Holding,
-      ];
-      const priceMap = new Map<string, number>([['RELIANCE', 2700]]);
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-
-      // The sold-out holding has quantity 0 and residual investment of -200
-      // at the date; like the portfolio card it stays out of the denominator.
-      const investment = 10 * 2500 + 20;
-      const expectedChange = ((2700 * 10 - investment) / investment) * 100;
-      expect(result).toBeCloseTo(expectedChange, 2);
-    });
-
-    it('should handle holding with chart code but quantity > 0 (chart code check)', () => {
-      const holdings = [
-        {
-          id: 'h1',
-          name: 'NOCHART',
-          vendorCode: { etm: {} },
-          transactions: [
-            {
-              id: 'tx1',
-              type: TransactionType.BUY,
-              date: new Date('2024-01-05').getTime(),
-              quantity: 10,
-              price: 1000,
-              charges: 10,
-            },
-          ],
-        } as unknown as Holding,
-      ];
-      const priceMap = new Map<string, number>();
-
-      const result = (service as any).calculatePortfolioChangeAtDate(
-        holdings,
-        baseTimestamp,
-        priceMap,
-      );
-      const investment = 10 * 1000 + 10;
-      const expectedChange = ((0 - investment) / investment) * 100;
-      expect(result).toBeCloseTo(expectedChange, 2);
     });
   });
 

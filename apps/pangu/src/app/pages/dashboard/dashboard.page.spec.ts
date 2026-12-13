@@ -9,11 +9,15 @@ import {
 import { FormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import userEvent from '@testing-library/user-event';
-import { BehaviorSubject, of, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
 
 import { provideRouter } from '@angular/router';
 import { LOGGER } from '@nidhi/shared-logger';
-import { ChartData, Period } from '../../models/chart';
+import {
+  ChartData,
+  Period,
+  PortfolioPerformanceChartData,
+} from '../../models/chart';
 import { Kpi, KpiCard } from '../../models/kpi';
 import { Direction, Status } from '../../models/market';
 import { ColorScheme } from '../../models/settings';
@@ -34,10 +38,13 @@ jest.mock('lightweight-charts', () => {
     resize: jest.fn(),
     timeScale: jest.fn().mockReturnValue({ fitContent: jest.fn() }),
     clearCrosshairPosition: jest.fn(),
+    subscribeCrosshairMove: jest.fn(),
+    unsubscribeCrosshairMove: jest.fn(),
   };
   return {
     createChart: jest.fn().mockReturnValue(mChart),
     AreaSeries: 'Area',
+    LineSeries: 'Line',
     LineType: { Curved: 'curved' },
   };
 });
@@ -92,6 +99,18 @@ const mockChartData: ChartData[] = [
   { time: '2024-01-02', value: 110 },
 ];
 
+const mockPerformanceData: PortfolioPerformanceChartData = {
+  portfolio: mockChartData,
+  nifty: [
+    { time: '2024-01-01', value: 0 },
+    { time: '2024-01-02', value: 2.5 },
+  ],
+  sensex: [
+    { time: '2024-01-01', value: 0 },
+    { time: '2024-01-02', value: -1.5 },
+  ],
+};
+
 const defaultSettings = {
   theme: 'dark',
   colorScheme: ColorScheme.DARK,
@@ -107,8 +126,10 @@ describe('DashboardPage', () => {
   let fixture: ComponentFixture<DashboardPage>;
   let dashboardServiceSpy: {
     kpi$: Subject<Kpi>;
+    hasHoldings$: Observable<boolean>;
     getPortfolioComposition: jest.Mock;
     getPortfolioChart: jest.Mock;
+    getTotalReturnChart: jest.Mock;
   };
   let marketServiceSpy: {
     marketStatus$: Subject<{
@@ -128,6 +149,7 @@ describe('DashboardPage', () => {
   const settingsSubject = new BehaviorSubject(defaultSettings);
   const resizeSubject = new Subject<Event>();
   const kpiSubject = new Subject<Kpi>();
+  const hasHoldingsSubject = new BehaviorSubject(true);
 
   async function createFixture() {
     await TestBed.configureTestingModule({
@@ -170,13 +192,16 @@ describe('DashboardPage', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    hasHoldingsSubject.next(true);
 
     dashboardServiceSpy = {
       kpi$: kpiSubject,
+      hasHoldings$: hasHoldingsSubject.asObservable(),
       getPortfolioComposition: jest
         .fn()
         .mockReturnValue(of(mockCompositionData)),
-      getPortfolioChart: jest.fn().mockReturnValue(of(mockChartData)),
+      getPortfolioChart: jest.fn().mockReturnValue(of(mockPerformanceData)),
+      getTotalReturnChart: jest.fn().mockReturnValue(of(mockChartData)),
     };
 
     marketServiceSpy = {
@@ -265,14 +290,91 @@ describe('DashboardPage', () => {
     it('should create chart when data arrives', () => {
       kpiSubject.next({ cards: createKpiCards() });
       fixture.detectChanges();
-      const data: ChartData[] = [
-        { time: '2024-01-01', value: 100 },
-        { time: '2024-01-02', value: 110 },
-      ];
+      const data: PortfolioPerformanceChartData = {
+        portfolio: [
+          { time: '2024-01-01', value: 100 },
+          { time: '2024-01-02', value: 110 },
+        ],
+        nifty: [],
+        sensex: [],
+      };
       component['initPortfolioPerformanceChart'](data);
 
       expect(getMw().createChart).toHaveBeenCalled();
       expect(getMw().createChart().addSeries).toHaveBeenCalled();
+    });
+
+    it('should create line series with portfolio, nifty and sensex colors', () => {
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      component['initPortfolioPerformanceChart'](mockPerformanceData);
+
+      const addSeries = getMw().createChart().addSeries;
+      expect(addSeries).toHaveBeenCalledTimes(3);
+      expect(addSeries).toHaveBeenCalledWith(
+        'Line',
+        expect.objectContaining({
+          color: '#63993D',
+          priceLineVisible: false,
+          lastValueVisible: false,
+        }),
+      );
+      expect(addSeries).toHaveBeenCalledWith(
+        'Line',
+        expect.objectContaining({
+          color: '#0066CC',
+          priceLineVisible: false,
+          lastValueVisible: false,
+        }),
+      );
+      expect(addSeries).toHaveBeenCalledWith(
+        'Line',
+        expect.objectContaining({
+          color: '#FACA15',
+          priceLineVisible: false,
+          lastValueVisible: false,
+        }),
+      );
+    });
+
+    it('should show each series value at the hovered date on crosshair move', () => {
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      component['initPortfolioPerformanceChart'](mockPerformanceData);
+
+      expect(component.portfolioValuesByTime.get('2024-01-02')).toBe(110);
+      expect(component.niftyValuesByTime.get('2024-01-02')).toBe(2.5);
+      expect(component.sensexValuesByTime.get('2024-01-02')).toBe(-1.5);
+
+      // Latest values are shown in the legend by default
+      expect(component.latestPortfolioValue).toBe(110);
+      expect(component.latestNiftyValue).toBe(2.5);
+      expect(component.latestSensexValue).toBe(-1.5);
+      component['cdr'].markForCheck();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Portfolio:110.00%');
+
+      component['chartCrosshairMoveEventHandler']({
+        time: { year: 2024, month: 1, day: 2 },
+      } as never);
+      expect(component.hoveredPortfolioValue).toBe(110);
+      expect(component.hoveredNiftyValue).toBe(2.5);
+      expect(component.hoveredSensexValue).toBe(-1.5);
+
+      component['chartCrosshairMoveEventHandler']({} as never);
+      expect(component.hoveredPortfolioValue).toBeUndefined();
+      expect(component.hoveredNiftyValue).toBeUndefined();
+      expect(component.hoveredSensexValue).toBeUndefined();
+    });
+
+    it('should hide performance and composition sections when portfolio is empty', () => {
+      renderedFixture();
+      hasHoldingsSubject.next(false);
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).not.toContain('Portfolio Performance');
+      expect(text).not.toContain('Portfolio Composition');
     });
 
     it('should re-use existing chart and series when already created', () => {
@@ -282,56 +384,27 @@ describe('DashboardPage', () => {
       const chart = mw.createChart();
       const series = mw.createChart().addSeries();
       component['chart'] = chart;
-      component['areaSeries'] = series;
+      component['portfolioSeries'] = series;
       mw.createChart.mockClear();
 
-      const data: ChartData[] = [
-        { time: '2024-01-01', value: 100 },
-        { time: '2024-01-05', value: 110 },
-      ];
+      const data: PortfolioPerformanceChartData = {
+        portfolio: [
+          { time: '2024-01-01', value: 100 },
+          { time: '2024-01-05', value: 110 },
+        ],
+        nifty: [],
+        sensex: [],
+      };
       component['initPortfolioPerformanceChart'](data);
 
       expect(mw.createChart).not.toHaveBeenCalled();
-      expect(chart.applyOptions).toHaveBeenCalled();
-      expect(series.setData).toHaveBeenCalledWith(data);
-    });
-
-    it('should set lastPriceAnimation to 1 when market open and intraday', () => {
-      kpiSubject.next({ cards: createKpiCards() });
-      fixture.detectChanges();
-      component['isMarketOpen'] = true;
-      component.activeChartPeriod.set(Period.ONE_DAY);
-      const series = getMw().createChart().addSeries();
-      component['chart'] = getMw().createChart();
-      component['areaSeries'] = series;
-
-      component['initPortfolioPerformanceChart']([
-        { time: '2024-01-01', value: 100 },
-      ]);
-      expect(series.applyOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ lastPriceAnimation: 1 }),
-      );
-    });
-
-    it('should set lastPriceAnimation to 0 when market closed', () => {
-      kpiSubject.next({ cards: createKpiCards() });
-      fixture.detectChanges();
-      component['isMarketOpen'] = false;
-      component.activeChartPeriod.set(Period.ONE_DAY);
-      const series = getMw().createChart().addSeries();
-      component['chart'] = getMw().createChart();
-      component['areaSeries'] = series;
-
-      component['initPortfolioPerformanceChart']([
-        { time: '2024-01-01', value: 100 },
-      ]);
-      expect(series.applyOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ lastPriceAnimation: 0 }),
-      );
+      expect(series.setData).toHaveBeenCalledWith(data.portfolio);
     });
 
     it('should show no data state when chart data empty', (done) => {
-      dashboardServiceSpy.getPortfolioChart.mockReturnValue(of([]));
+      dashboardServiceSpy.getPortfolioChart.mockReturnValue(
+        of({ portfolio: [], nifty: [], sensex: [] }),
+      );
       fixture = TestBed.createComponent(DashboardPage);
       component = fixture.componentInstance;
       kpiSubject.next({ cards: createKpiCards() });
@@ -348,16 +421,16 @@ describe('DashboardPage', () => {
       dashboardServiceSpy.getPortfolioChart.mockClear();
 
       const buttons = fixture.debugElement.queryAll(By.css('button'));
-      const oneWeekBtn = buttons.find(
-        (b) => b.nativeElement.textContent.trim() === '1W',
+      const oneMonthBtn = buttons.find(
+        (b) => b.nativeElement.textContent.trim() === '1M',
       );
-      expect(oneWeekBtn).toBeTruthy();
-      oneWeekBtn!.nativeElement.click();
+      expect(oneMonthBtn).toBeTruthy();
+      oneMonthBtn!.nativeElement.click();
       fixture.detectChanges();
 
-      expect(component.activeChartPeriod()).toBe(Period.ONE_WEEK);
+      expect(component.activeChartPeriod()).toBe(Period.ONE_MONTH);
       expect(dashboardServiceSpy.getPortfolioChart).toHaveBeenCalledWith(
-        Period.ONE_WEEK,
+        Period.ONE_MONTH,
       );
     });
 
@@ -370,56 +443,36 @@ describe('DashboardPage', () => {
       expect(component.isPortfolioPerformanceChartLoading).toBe(true);
     }));
 
-    it('should set green line colors for upward trend', () => {
-      kpiSubject.next({ cards: createKpiCards() });
-      fixture.detectChanges();
+    it('should clear all series when period changes after chart creation', (done) => {
+      renderedFixture();
+      component['initPortfolioPerformanceChart'](mockPerformanceData);
       const series = getMw().createChart().addSeries();
-      component['chart'] = getMw().createChart();
-      component['areaSeries'] = series;
-      component['isMarketOpen'] = false;
+      (series.setData as jest.Mock).mockClear();
 
-      const data: ChartData[] = [
-        { time: '2024-01-01', value: 100 },
-        { time: '2024-01-02', value: 120 },
-      ];
-      component['initPortfolioPerformanceChart'](data);
-
-      // Subscribe callback applies line color based on trend direction
-      series.applyOptions({
-        lineColor: '#22c55e',
-        topColor: 'rgba(34, 197, 94, 0.4)',
-        bottomColor: 'rgba(34, 197, 94, 0.1)',
-      });
-
-      expect(series.applyOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ lineColor: '#22c55e' }),
-      );
+      component.setChartPeriod(Period.ONE_YEAR);
+      fixture.detectChanges();
+      setTimeout(() => {
+        expect(series.setData).toHaveBeenCalledWith([]);
+        done();
+      }, 300);
     });
 
-    it('should set red line colors for downward trend', () => {
-      kpiSubject.next({ cards: createKpiCards() });
-      fixture.detectChanges();
-      const series = getMw().createChart().addSeries();
-      component['chart'] = getMw().createChart();
-      component['areaSeries'] = series;
-      component['isMarketOpen'] = false;
-
-      const data: ChartData[] = [
-        { time: '2024-01-01', value: 120 },
-        { time: '2024-01-02', value: 100 },
-      ];
-      component['initPortfolioPerformanceChart'](data);
-
-      // Subscribe callback applies line color based on trend direction
-      series.applyOptions({
-        lineColor: '#ef4444',
-        topColor: 'rgba(239, 68, 68, 0.4)',
-        bottomColor: 'rgba(239, 68, 68, 0.1)',
-      });
-
-      expect(series.applyOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ lineColor: '#ef4444' }),
+    it('should show chart when only benchmark data arrives', (done) => {
+      dashboardServiceSpy.getPortfolioChart.mockReturnValue(
+        of({
+          portfolio: [],
+          nifty: [{ time: '2024-01-01', value: 0 }],
+          sensex: [],
+        }),
       );
+      renderedFixture();
+      getMw().createChart.mockClear();
+      component.setChartPeriod(Period.ONE_MONTH);
+      setTimeout(() => {
+        expect(component.isPortfolioPerformanceChartNoData).toBe(false);
+        expect(getMw().createChart).toHaveBeenCalled();
+        done();
+      }, 300);
     });
 
     it('should resize chart on settings resize event', () => {
@@ -452,7 +505,7 @@ describe('DashboardPage', () => {
 
     it('should render all period buttons in the DOM', () => {
       renderedFixture();
-      const periodLabels = ['1D', '1W', '1M', '3M', '6M', '1Y', '5Y'];
+      const periodLabels = ['1W', '1M', '3M', '6M', '1Y', '5Y'];
       const buttons = fixture.debugElement.queryAll(By.css('button'));
       for (const label of periodLabels) {
         expect(
@@ -462,13 +515,69 @@ describe('DashboardPage', () => {
     });
   });
 
+  describe('Portfolio Total Return Chart', () => {
+    it('should default to ONE_WEEK and create the chart on data arrival', () => {
+      expect(component.activeTotalReturnChartPeriod()).toBe(Period.ONE_WEEK);
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      component['initTotalReturnChart'](mockChartData);
+
+      expect(getMw().createChart).toHaveBeenCalled();
+      expect(component['totalReturnSeries'].setData).toHaveBeenCalledWith(
+        mockChartData,
+      );
+    });
+
+    it('should re-init with timeVisible false for non-1D periods', () => {
+      renderedFixture();
+      component['initTotalReturnChart'](mockChartData);
+      component.activeTotalReturnChartPeriod.set(Period.ONE_MONTH);
+      component['initTotalReturnChart'](mockChartData);
+
+      expect(component['totalReturnChart'].applyOptions).toHaveBeenCalledWith({
+        timeScale: { timeVisible: false },
+      });
+    });
+
+    it('should clear the total return series when its period changes', (done) => {
+      renderedFixture();
+      component['initTotalReturnChart'](mockChartData);
+      const series = component['totalReturnSeries'];
+      (series.setData as jest.Mock).mockClear();
+
+      component.setTotalReturnChartPeriod(Period.ONE_MONTH);
+      fixture.detectChanges();
+      setTimeout(() => {
+        expect(series.setData).toHaveBeenCalledWith([]);
+        done();
+      }, 300);
+    });
+
+    it('should show no data state when total return data empty', (done) => {
+      dashboardServiceSpy.getTotalReturnChart.mockReturnValue(of([]));
+      fixture = TestBed.createComponent(DashboardPage);
+      component = fixture.componentInstance;
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      setTimeout(() => {
+        expect(component.isTotalReturnChartNoData).toBe(true);
+        expect(component.isTotalReturnChartLoading).toBe(false);
+        done();
+      }, 200);
+    });
+  });
+
   describe('Portfolio Composition Chart', () => {
     it('should set composition chart data from service', () => {
       expect(component.isPortfolioCompositionChartLoading).toBe(false);
       expect(component.isPortfolioCompositionChartNoData).toBe(false);
-      expect(component.portfolioCompositionChartData.datasets[0].data).toEqual(
-        expect.arrayContaining([60, 40, 0, 0, 0, 0]),
-      );
+      expect(component.portfolioCompositionChartData.labels).toEqual([
+        'Stock A',
+        'Stock B',
+      ]);
+      expect(component.portfolioCompositionChartData.datasets[0].data).toEqual([
+        60, 40,
+      ]);
     });
 
     it('should show no data when composition has empty stocks', () => {
@@ -493,16 +602,29 @@ describe('DashboardPage', () => {
       const updateSpy = jest.fn();
       component['portfolioCompositionChart'] = () =>
         ({ update: updateSpy }) as any;
-      component['updatePortfolioCompositionChart'](
-        [60, 40, 0, 0],
-        ['A', 'B', 'C', 'D'],
-        ['red', 'blue', 'transparent', 'transparent'],
-        [0, 0, 50, 50],
-        ['transparent', 'transparent', 'green', 'yellow'],
-        [0, 0, 0, 0],
-        ['transparent', 'transparent', 'transparent', 'transparent'],
-      );
+      component['updatePortfolioCompositionChart']();
       expect(updateSpy).toHaveBeenCalled();
+    });
+
+    it('should switch composition datasets by tab', () => {
+      component.setCompositionTab('sectors');
+      expect(component.activeCompositionTab()).toBe('sectors');
+      expect(component.portfolioCompositionChartData.labels).toEqual([
+        'Technology',
+        'Finance',
+      ]);
+      expect(component.portfolioCompositionChartData.datasets[0].data).toEqual([
+        50, 50,
+      ]);
+
+      component.setCompositionTab('marketCap');
+      expect(component.portfolioCompositionChartData.labels).toEqual([
+        'Large Cap',
+        'Mid Cap',
+      ]);
+      expect(component.portfolioCompositionChartData.datasets[0].data).toEqual([
+        70, 30,
+      ]);
     });
 
     it('should format tooltip labels for portfolio composition chart', () => {
@@ -541,16 +663,16 @@ describe('DashboardPage', () => {
   });
 
   describe('Period switching', () => {
-    it('should update activeChartPeriod signal', () => {
-      expect(component.activeChartPeriod()).toBe(Period.ONE_DAY);
+    it('should default to ONE_WEEK and update activeChartPeriod signal', () => {
+      expect(component.activeChartPeriod()).toBe(Period.ONE_WEEK);
       component.setChartPeriod(Period.ONE_YEAR);
       expect(component.activeChartPeriod()).toBe(Period.ONE_YEAR);
     });
 
     it('should not update signal when period is falsy', () => {
-      component.setChartPeriod(Period.ONE_DAY);
+      component.setChartPeriod(Period.ONE_MONTH);
       component.setChartPeriod(undefined as unknown as Period);
-      expect(component.activeChartPeriod()).toBe(Period.ONE_DAY);
+      expect(component.activeChartPeriod()).toBe(Period.ONE_MONTH);
     });
   });
 
@@ -569,13 +691,20 @@ describe('DashboardPage', () => {
     });
 
     it('should set flag true when entering fullscreen', () => {
+      const el = document.createElement('div');
+      Object.defineProperty(
+        component,
+        'portfolioPerformanceChartContainerRef',
+        { writable: true, value: () => ({ nativeElement: el }) },
+      );
       Object.defineProperty(document, 'fullscreenElement', {
         writable: true,
         configurable: true,
-        value: document.createElement('div'),
+        value: el,
       });
       component.onFullscreenChange();
       expect(component.isPortfolioPerformanceChartInFullscreen).toBe(true);
+      expect(component.isTotalReturnChartInFullscreen).toBe(false);
     });
 
     it('should set flag false when exiting fullscreen', () => {
@@ -593,6 +722,16 @@ describe('DashboardPage', () => {
       renderedFixture();
       const chart = getMw().createChart();
       component['chart'] = chart;
+      component.isPortfolioPerformanceChartInFullscreen = true;
+      component.onFullscreenChange();
+      expect(chart.resize).toHaveBeenCalled();
+    });
+
+    it('should resize total return chart on fullscreen change when it exists', () => {
+      renderedFixture();
+      const chart = getMw().createChart();
+      component['totalReturnChart'] = chart;
+      component.isTotalReturnChartInFullscreen = true;
       component.onFullscreenChange();
       expect(chart.resize).toHaveBeenCalled();
     });
@@ -666,27 +805,36 @@ describe('DashboardPage', () => {
       component.toggleFullscreen();
       expect(document.exitFullscreen).not.toHaveBeenCalled();
     });
-  });
 
-  describe('Market status', () => {
-    it('should set isMarketOpen when market is open', () => {
-      marketStatusSubject.next({
-        status: Status.OPEN,
-        lastUpdated: Date.now(),
-        startTime: 0,
-        endTime: 0,
+    it('should call requestFullscreen on the total return container', () => {
+      const el = document.createElement('div');
+      el.requestFullscreen = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(component, 'totalReturnChartContainerRef', {
+        writable: true,
+        value: () => ({ nativeElement: el }),
       });
-      expect(component['isMarketOpen']).toBe(true);
+      component.toggleTotalReturnFullscreen();
+      expect(el.requestFullscreen).toHaveBeenCalled();
     });
 
-    it('should set isMarketOpen false when market is closed', () => {
-      marketStatusSubject.next({
-        status: Status.CLOSED,
-        lastUpdated: Date.now(),
-        startTime: 0,
-        endTime: 0,
+    it('should exit fullscreen from the total return toggle when already fullscreen', () => {
+      Object.defineProperty(document, 'fullscreenElement', {
+        writable: true,
+        configurable: true,
+        value: document.createElement('div'),
       });
-      expect(component['isMarketOpen']).toBe(false);
+      document.exitFullscreen = jest.fn();
+      component.toggleTotalReturnFullscreen();
+      expect(document.exitFullscreen).toHaveBeenCalled();
+    });
+
+    it('should not call requestFullscreen when total return container is undefined', () => {
+      Object.defineProperty(component, 'totalReturnChartContainerRef', {
+        writable: true,
+        value: () => undefined,
+      });
+      component.toggleTotalReturnFullscreen();
+      expect(document.exitFullscreen).not.toHaveBeenCalled();
     });
   });
 
@@ -711,31 +859,31 @@ describe('DashboardPage', () => {
       expect(result).toBe('');
     });
 
-    it('should return stock label for datasetIndex 0', () => {
+    it('should return label and value for datasetIndex 0', () => {
       const result = labelCallback({
         parsed: 60,
         datasetIndex: 0,
         label: 'Stock A',
       });
-      expect(result).toMatch(/^Stock: Stock A/);
+      expect(result).toBe('Stock A — 60.00%');
     });
 
-    it('should return sector label for datasetIndex 1', () => {
+    it('should return label and value for datasetIndex 1', () => {
       const result = labelCallback({
         parsed: 50,
         datasetIndex: 1,
         label: 'Technology',
       });
-      expect(result).toMatch(/^Sector: Technology/);
+      expect(result).toBe('Technology — 50.00%');
     });
 
-    it('should return market cap label for other datasetIndex', () => {
+    it('should return label and value for other datasetIndex', () => {
       const result = labelCallback({
         parsed: 70,
         datasetIndex: 2,
         label: 'Large Cap',
       });
-      expect(result).toMatch(/^Market Cap: Large Cap/);
+      expect(result).toBe('Large Cap — 70.00%');
     });
   });
 
@@ -829,7 +977,7 @@ describe('DashboardPage', () => {
           label: 'Stock A',
           datasetIndex: 0,
         } as any);
-        expect(result).toBe('Stock: Stock A — ');
+        expect(result).toBe('Stock A — %');
       } finally {
         spy.mockRestore();
       }
