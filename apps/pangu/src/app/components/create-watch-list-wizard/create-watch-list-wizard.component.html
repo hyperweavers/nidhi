@@ -130,7 +130,11 @@
                   (change)="toggleStock(stock)"
                   class="focus:ring-primary-500 text-primary-600 h-4 w-4 rounded border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-700"
                 />
-                <div class="ml-3 flex-1 text-sm">
+                <app-stock-icon
+                  class="mx-3"
+                  [stockId]="stock.vendorCode.etm.primary"
+                />
+                <div class="flex-1 text-sm">
                   <div class="font-medium text-gray-900 dark:text-white">
                     {{ stock.name }}
                   </div>
@@ -189,8 +193,9 @@
                 track stock.vendorCode.etm.primary
               ) {
                 <div
-                  class="flex items-center border-b border-gray-200 px-3 py-2 last:border-b-0 dark:border-gray-700"
+                  class="flex items-center gap-3 border-b border-gray-200 px-3 py-2 last:border-b-0 dark:border-gray-700"
                 >
+                  <app-stock-icon [stockId]="stock.vendorCode.etm.primary" />
                   <span class="flex-1 text-sm text-gray-900 dark:text-white">
                     {{ stock.name }}
                   </span>

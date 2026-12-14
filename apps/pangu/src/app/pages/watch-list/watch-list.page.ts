@@ -33,6 +33,7 @@ import {
   SelectWatchListComponent,
   WatchListSelectionMode,
 } from '../../components/select-watch-list/select-watch-list.component';
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { Constants } from '../../constants';
 import { Direction, ExchangeName } from '../../models/market';
 import { Holding } from '../../models/portfolio';
@@ -74,6 +75,7 @@ enum WatchListFilter {
     ValueOrPlaceholderPipe,
     SelectWatchListComponent,
     PortfolioPopoverComponent,
+    StockIconComponent,
   ],
   templateUrl: './watch-list.page.html',
   styleUrl: './watch-list.page.css',

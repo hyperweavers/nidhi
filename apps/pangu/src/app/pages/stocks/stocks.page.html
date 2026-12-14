@@ -3,8 +3,11 @@
   <!-- Basic Info -->
   <div class="space-y-2 p-4">
     <div class="flex items-start space-x-4">
-      <div class="flex-1 text-2xl font-semibold">
-        {{ stock.name | valueOrPlaceholder }}
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <app-stock-icon [stockId]="stock.vendorCode.etm.primary" variant="lg" />
+        <div class="min-w-0 flex-1 text-2xl font-semibold">
+          {{ stock.name | valueOrPlaceholder }}
+        </div>
       </div>
 
       @if (portfolioHolding$ | async; as holding) {

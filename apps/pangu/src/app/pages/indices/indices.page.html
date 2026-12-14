@@ -546,14 +546,14 @@
           class="bg-gray-50 text-center text-xs whitespace-nowrap text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400"
         >
           <tr>
-            <th scope="col" class="p-2 text-left sm:p-4">
+            <th scope="col" class="p-2 text-left">
               <div class="whitespace-nowrap">Company</div>
             </th>
-            <th scope="col" class="p-2 sm:p-4">
+            <th scope="col" class="p-2">
               <div>LTP (&#8377;)</div>
               <div>Volume</div>
             </th>
-            <th scope="col" class="p-2 sm:p-4">
+            <th scope="col" class="p-2">
               <div>Day P/L (&#8377;)</div>
               <div>Day P/L (%)</div>
             </th>
@@ -567,12 +567,18 @@
             [routerLink]="['/' + Routes.STOCKS, constituent.vendorCode.etm.primary]"
             class="cursor-pointer border-b bg-white dark:border-gray-700 dark:bg-gray-800"
           >
-            <th scope="row" class="max-w-px p-2 font-normal sm:p-4">
-              <div class="truncate font-medium text-gray-900 dark:text-white">
-                {{ constituent.name | valueOrPlaceholder }}
+            <th scope="row" class="max-w-px p-2 font-normal">
+              <div class="flex min-w-0 items-center gap-2">
+                <app-stock-icon
+                  [stockId]="constituent.vendorCode.etm.primary"
+                  variant="md"
+                />
+                <div class="truncate font-medium text-gray-900 dark:text-white">
+                  {{ constituent.name | valueOrPlaceholder }}
+                </div>
               </div>
             </th>
-            <td class="p-2 text-center sm:p-4">
+            <td class="p-2 text-center">
               <div class="text-gray-900 dark:text-white">
                 {{
                 $safeNavigationMigration(constituent.quote?.[index.exchange]?.price)
@@ -585,7 +591,7 @@
               </div>
             </td>
             <td
-              class="p-2 text-center sm:p-4"
+              class="p-2 text-center"
               [ngClass]="constituent.quote?.[index.exchange]?.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
             >
               <div>

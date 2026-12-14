@@ -25,11 +25,17 @@ import { Stock } from '../../models/stock';
 import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
 import { MarketService } from '../../services/core/market.service';
 import { WatchListService } from '../../services/watch-list.service';
+import { StockIconComponent } from '../stock-icon/stock-icon.component';
 
 @UntilDestroy()
 @Component({
   selector: 'app-create-watch-list-wizard',
-  imports: [CommonModule, FormsModule, ValueOrPlaceholderPipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ValueOrPlaceholderPipe,
+    StockIconComponent,
+  ],
   templateUrl: './create-watch-list-wizard.component.html',
   styleUrl: './create-watch-list-wizard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -20,6 +20,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { debounceTime, distinctUntilChanged, firstValueFrom, take } from 'rxjs';
 
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { Constants } from '../../constants';
 import { Direction, ExchangeName } from '../../models/market';
 import { ScreenerPreviewResult } from '../../models/screener';
@@ -67,6 +68,7 @@ const ROW_HEIGHT = 57;
     RouterLink,
     ScrollingModule,
     ValueOrPlaceholderPipe,
+    StockIconComponent,
   ],
   templateUrl: './screener.page.html',
   styleUrl: './screener.page.css',

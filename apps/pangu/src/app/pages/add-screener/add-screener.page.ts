@@ -22,6 +22,7 @@ import { ToastService } from '@nidhi/shared-toast';
 import { firstValueFrom, take } from 'rxjs';
 
 import { QueryBuilderComponent } from '../../components/query-builder/query-builder.component';
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { Constants } from '../../constants';
 import { Direction, ExchangeName } from '../../models/market';
 import {
@@ -75,6 +76,7 @@ const ROW_HEIGHT = 57;
     RouterLink,
     ScrollingModule,
     ValueOrPlaceholderPipe,
+    StockIconComponent,
   ],
   templateUrl: './add-screener.page.html',
   styleUrl: './add-screener.page.css',

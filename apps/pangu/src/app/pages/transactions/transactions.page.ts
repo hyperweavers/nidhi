@@ -22,6 +22,7 @@ import {
   share,
 } from 'rxjs';
 
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { TransactionDrawerComponent } from '../../components/transaction-drawer/transaction-drawer.component';
 import { Constants } from '../../constants';
 import { Flowbite } from '../../decorators/flowbite.decorator';
@@ -71,6 +72,7 @@ enum TransactionSortOrder {
     ScrollingModule,
     ValueOrPlaceholderPipe,
     TransactionDrawerComponent,
+    StockIconComponent,
   ],
   templateUrl: './transactions.page.html',
   styleUrl: './transactions.page.css',

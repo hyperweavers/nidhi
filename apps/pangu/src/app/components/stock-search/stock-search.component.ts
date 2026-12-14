@@ -33,11 +33,17 @@ import { Stock } from '../../models/stock';
 import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
 import { MarketService } from '../../services/core/market.service';
 import { PortfolioService } from '../../services/portfolio.service';
+import { StockIconComponent } from '../stock-icon/stock-icon.component';
 
 @UntilDestroy()
 @Component({
   selector: 'app-stock-search',
-  imports: [CommonModule, FormsModule, ValueOrPlaceholderPipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ValueOrPlaceholderPipe,
+    StockIconComponent,
+  ],
   templateUrl: './stock-search.component.html',
   styleUrl: './stock-search.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
