@@ -24,6 +24,7 @@ import {
 } from 'rxjs';
 
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { Constants } from '../../constants';
 import { Flowbite } from '../../decorators/flowbite.decorator';
 import { Direction } from '../../models/market';
@@ -60,6 +61,7 @@ enum PortfolioSortOrder {
     RouterLink,
     ScrollingModule,
     ValueOrPlaceholderPipe,
+    StockIconComponent,
   ],
   templateUrl: './portfolio.page.html',
   styleUrl: './portfolio.page.css',

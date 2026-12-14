@@ -10,6 +10,7 @@ import { By } from '@angular/platform-browser';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 
 import { LOGGER } from '@nidhi/shared-logger';
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { ChartData, Period } from '../../models/chart';
 import { Index } from '../../models/index';
 import { Direction, ExchangeName, Status } from '../../models/market';
@@ -225,7 +226,12 @@ describe('IndicesPage', () => {
 
     TestBed.overrideComponent(IndicesPage, {
       set: {
-        imports: [CommonModule, MockRouterLink, ValueOrPlaceholderPipe],
+        imports: [
+          CommonModule,
+          MockRouterLink,
+          ValueOrPlaceholderPipe,
+          StockIconComponent,
+        ],
       },
     });
 
@@ -924,7 +930,12 @@ describe('IndicesPage', () => {
 
       TestBed.overrideComponent(IndicesPage, {
         set: {
-          imports: [CommonModule, MockRouterLink, ValueOrPlaceholderPipe],
+          imports: [
+            CommonModule,
+            MockRouterLink,
+            ValueOrPlaceholderPipe,
+            StockIconComponent,
+          ],
         },
       });
 

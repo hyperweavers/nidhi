@@ -35,6 +35,7 @@ import {
   tap,
 } from 'rxjs';
 
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { Constants } from '../../constants';
 import { ChartCategory, ChartData, Period } from '../../models/chart';
 import { Index } from '../../models/index';
@@ -48,7 +49,12 @@ import { ChartUtils } from '../../utils/chart.utils';
 @UntilDestroy()
 @Component({
   selector: 'app-indices',
-  imports: [CommonModule, RouterLink, ValueOrPlaceholderPipe],
+  imports: [
+    CommonModule,
+    RouterLink,
+    ValueOrPlaceholderPipe,
+    StockIconComponent,
+  ],
   templateUrl: './indices.page.html',
   styleUrl: './indices.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -491,6 +491,15 @@ describe('DashboardPage', () => {
       expect(chart.resize).toHaveBeenCalled();
     });
 
+    it('should resize the total return chart on settings resize event', () => {
+      renderedFixture();
+      const chart = getMw().createChart();
+      component['totalReturnChart'] = chart;
+      resizeSubject.next(new Event('resize'));
+      fixture.detectChanges();
+      expect(chart.resize).toHaveBeenCalled();
+    });
+
     it('should react to settings color scheme change', () => {
       renderedFixture();
       component['chart'] = getMw().createChart();
@@ -734,6 +743,37 @@ describe('DashboardPage', () => {
       component.isTotalReturnChartInFullscreen = true;
       component.onFullscreenChange();
       expect(chart.resize).toHaveBeenCalled();
+    });
+
+    it('should render the fullscreen layout before resizing the chart', () => {
+      renderedFixture();
+      const chartEl = component['totalReturnChartRef']()
+        .nativeElement as HTMLElement;
+      Object.defineProperty(chartEl, 'offsetWidth', {
+        configurable: true,
+        get: () => (chartEl.classList.contains('flex-1') ? 800 : 300),
+      });
+      Object.defineProperty(chartEl, 'offsetHeight', {
+        configurable: true,
+        get: () => (chartEl.classList.contains('flex-1') ? 600 : 320),
+      });
+
+      const containerEl =
+        component['totalReturnChartContainerRef']().nativeElement;
+      Object.defineProperty(document, 'fullscreenElement', {
+        writable: true,
+        configurable: true,
+        value: containerEl,
+      });
+
+      const chart = getMw().createChart();
+      chart.resize.mockClear();
+      component['totalReturnChart'] = chart;
+
+      component.onFullscreenChange();
+
+      expect(component.isTotalReturnChartInFullscreen).toBe(true);
+      expect(chart.resize).toHaveBeenCalledWith(800, 600);
     });
 
     it('should call requestFullscreen when not in fullscreen', () => {

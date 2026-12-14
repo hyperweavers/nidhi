@@ -192,17 +192,11 @@ export class DashboardPage implements OnDestroy {
       });
 
     settingsService.resize$.pipe(untilDestroyed(this)).subscribe(() => {
-      const chartRef = this.portfolioPerformanceChartRef();
-      if (this.chart && chartRef) {
-        this.chart.resize(
-          chartRef.nativeElement.offsetWidth,
-          chartRef.nativeElement.offsetHeight,
-        );
-
-        this.chart.timeScale().fitContent();
-
+      if (this.resizeChart(this.chart, this.portfolioPerformanceChartRef())) {
         this.setChartPeriod(this.activeChartPeriod());
       }
+
+      this.resizeChart(this.totalReturnChart, this.totalReturnChartRef());
     });
 
     settingsService.settings$
@@ -421,39 +415,39 @@ export class DashboardPage implements OnDestroy {
     const wasPerfFullscreen = this.isPortfolioPerformanceChartInFullscreen;
     const wasTotalFullscreen = this.isTotalReturnChartInFullscreen;
 
-    this.isPortfolioPerformanceChartInFullscreen = !!(
+    const isPerfFullscreen = !!(
       perfContainer && this.document.fullscreenElement === perfContainer
     );
-    this.isTotalReturnChartInFullscreen = !!(
+    const isTotalFullscreen = !!(
       totalContainer && this.document.fullscreenElement === totalContainer
     );
+    const fullscreenStateChanged =
+      this.isPortfolioPerformanceChartInFullscreen !== isPerfFullscreen ||
+      this.isTotalReturnChartInFullscreen !== isTotalFullscreen;
 
-    if (this.isPortfolioPerformanceChartInFullscreen || wasPerfFullscreen) {
-      const chartRef = this.portfolioPerformanceChartRef();
-      if (this.chart && chartRef) {
-        this.chart.resize(
-          chartRef.nativeElement.offsetWidth,
-          chartRef.nativeElement.offsetHeight,
-        );
+    this.isPortfolioPerformanceChartInFullscreen = isPerfFullscreen;
+    this.isTotalReturnChartInFullscreen = isTotalFullscreen;
 
-        this.chart.timeScale().fitContent();
-
-        this.setChartPeriod(this.activeChartPeriod());
-      }
+    // The chart containers only pick up their fullscreen dimensions after the
+    // `[ngClass]` bindings are applied. Render them before measuring so the
+    // charts resize to the fullscreen (or restored) box instead of the stale
+    // one they had when the event fired.
+    if (fullscreenStateChanged) {
+      this.cdr.detectChanges();
     }
 
-    if (this.isTotalReturnChartInFullscreen || wasTotalFullscreen) {
-      const chartRef = this.totalReturnChartRef();
-      if (this.totalReturnChart && chartRef) {
-        this.totalReturnChart.resize(
-          chartRef.nativeElement.offsetWidth,
-          chartRef.nativeElement.offsetHeight,
-        );
+    if (
+      (isPerfFullscreen || wasPerfFullscreen) &&
+      this.resizeChart(this.chart, this.portfolioPerformanceChartRef())
+    ) {
+      this.setChartPeriod(this.activeChartPeriod());
+    }
 
-        this.totalReturnChart.timeScale().fitContent();
-
-        this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
-      }
+    if (
+      (isTotalFullscreen || wasTotalFullscreen) &&
+      this.resizeChart(this.totalReturnChart, this.totalReturnChartRef())
+    ) {
+      this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
     }
   }
 
@@ -710,5 +704,25 @@ export class DashboardPage implements OnDestroy {
 
       this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
     }
+  }
+
+  /**
+   * Resizes a Lightweight Charts instance to its container and refits the
+   * visible data. Returns false when the chart or its container is missing.
+   */
+  private resizeChart(
+    chart: IChartApi | undefined,
+    chartRef: ElementRef | undefined,
+  ): boolean {
+    const container = chartRef?.nativeElement;
+
+    if (!chart || !container) {
+      return false;
+    }
+
+    chart.resize(container.offsetWidth, container.offsetHeight);
+    chart.timeScale().fitContent();
+
+    return true;
   }
 }

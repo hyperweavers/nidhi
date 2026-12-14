@@ -573,19 +573,29 @@
           [class.!cursor-default]="editMode()"
         >
           <th scope="row" class="max-w-px p-2 font-normal">
-            <div class="flex min-w-0 items-center gap-1">
-              <div class="truncate font-medium text-gray-900 dark:text-white">
-                {{ stock?.liveData?.name || stock?.vendorCode?.etm?.primary ||
-                '' }}
+            <div class="flex min-w-0 items-center gap-2">
+              <app-stock-icon
+                [stockId]="stock?.vendorCode?.etm?.primary"
+                variant="md"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex min-w-0 items-center gap-1">
+                  <div
+                    class="truncate font-medium text-gray-900 dark:text-white"
+                  >
+                    {{ stock?.liveData?.name || stock?.vendorCode?.etm?.primary
+                    || '' }}
+                  </div>
+                  @if
+                  (holdingFor($safeNavigationMigration(stock?.vendorCode?.etm?.primary));
+                  as holding) {
+                  <app-portfolio-popover class="shrink-0" [holding]="holding" />
+                  }
+                </div>
+                <div class="text-xs text-gray-500 uppercase dark:text-gray-400">
+                  {{ getExchange(stock) }}
+                </div>
               </div>
-              @if
-              (holdingFor($safeNavigationMigration(stock?.vendorCode?.etm?.primary));
-              as holding) {
-              <app-portfolio-popover class="shrink-0" [holding]="holding" />
-              }
-            </div>
-            <div class="text-xs text-gray-500 uppercase dark:text-gray-400">
-              {{ getExchange(stock) }}
             </div>
           </th>
           <td class="p-2 text-center">
@@ -736,6 +746,7 @@
               (change)="toggleDrawerStock(stock)"
               class="focus:ring-primary-500 text-primary-600 h-4 w-4 rounded border-gray-300 bg-gray-100 dark:border-gray-600 dark:bg-gray-700"
             />
+            <app-stock-icon [stockId]="stock.vendorCode?.etm?.primary" />
             <div
               class="flex-1 truncate font-medium text-gray-900 dark:text-white"
             >
@@ -779,8 +790,9 @@
           @for (stock of selectedDrawerStocks(); track
           stock.vendorCode?.etm?.primary) {
           <div
-            class="flex items-center border-b border-gray-200 px-3 py-2 last:border-b-0 dark:border-gray-700"
+            class="flex items-center gap-3 border-b border-gray-200 px-3 py-2 last:border-b-0 dark:border-gray-700"
           >
+            <app-stock-icon [stockId]="stock.vendorCode?.etm?.primary" />
             <span class="flex-1 text-sm text-gray-900 dark:text-white"
               >{{ stock.name }}</span
             >

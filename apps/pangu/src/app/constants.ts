@@ -29,6 +29,7 @@ export const Constants = {
       'https://appfeeds.moneycontrol.com/jsonapi/search/common?format=json&category=stock&query=',
     STOCK_QUOTE:
       'https://marketservices.indiatimes.com/marketservices/company?outputType=json&companyid=',
+    STOCK_LOGO: 'https://etcompanylogos.indiatimes.com/logos/',
     STOCK_HISTORIC_CHART:
       'https://etapi.indiatimes.com/charts/mrkts/history?resolution=1D&countback=0&',
     STOCK_INTRA_DAY_CHART:

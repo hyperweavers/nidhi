@@ -376,14 +376,17 @@
         tabindex="0"
         class="flex cursor-pointer border-b bg-white text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
       >
-        <div class="min-w-0 flex-1 p-2">
-          <div class="truncate font-medium text-gray-900 dark:text-white">
-            {{ displayName(row) }}
-          </div>
-          <div
-            class="truncate text-xs text-gray-500 uppercase dark:text-gray-400"
-          >
-            {{ getExchange(row) | valueOrPlaceholder }}
+        <div class="flex min-w-0 flex-1 items-center gap-2 p-2">
+          <app-stock-icon [stockId]="row.assetId" variant="md" />
+          <div class="min-w-0 flex-1">
+            <div class="truncate font-medium text-gray-900 dark:text-white">
+              {{ displayName(row) }}
+            </div>
+            <div
+              class="truncate text-xs text-gray-500 uppercase dark:text-gray-400"
+            >
+              {{ getExchange(row) | valueOrPlaceholder }}
+            </div>
           </div>
         </div>
         <div class="w-24 shrink-0 p-2 text-center">

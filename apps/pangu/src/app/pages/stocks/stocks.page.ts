@@ -45,6 +45,7 @@ import {
   SelectWatchListComponent,
   WatchListSelectionMode,
 } from '../../components/select-watch-list/select-watch-list.component';
+import { StockIconComponent } from '../../components/stock-icon/stock-icon.component';
 import { ChartCategory, ChartData, Period } from '../../models/chart';
 import { Direction, ExchangeName, Status } from '../../models/market';
 import { Holding } from '../../models/portfolio';
@@ -67,6 +68,7 @@ import { ChartUtils } from '../../utils/chart.utils';
     ValueOrPlaceholderPipe,
     SelectWatchListComponent,
     PortfolioPopoverComponent,
+    StockIconComponent,
   ],
   templateUrl: './stocks.page.html',
   styleUrl: './stocks.page.css',

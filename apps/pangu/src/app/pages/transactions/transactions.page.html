@@ -327,11 +327,14 @@
             class="absolute top-0 bottom-0 left-0 w-0.5"
             [ngClass]="item.type === 'BUY' ? 'bg-green-500' : 'bg-red-500'"
           ></div>
-          <div class="min-w-0 flex-1 p-2">
-            <div class="truncate font-medium text-gray-900 dark:text-white">
-              {{ item.stockName | valueOrPlaceholder }}
+          <div class="flex min-w-0 flex-1 items-center gap-2 p-2">
+            <app-stock-icon [stockId]="item.vendorCode" variant="md" />
+            <div class="min-w-0 flex-1">
+              <div class="truncate font-medium text-gray-900 dark:text-white">
+                {{ item.stockName | valueOrPlaceholder }}
+              </div>
+              <div>{{ formatDate(item.date) | valueOrPlaceholder }}</div>
             </div>
-            <div>{{ formatDate(item.date) | valueOrPlaceholder }}</div>
           </div>
           <div class="w-24 shrink-0 p-2 text-center">
             <div>{{ item.price | valueOrPlaceholder }}</div>

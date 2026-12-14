@@ -124,6 +124,7 @@ Layout guidance:
 - Provide hover and focus states together: light mode commonly uses `hover:bg-gray-100 hover:text-gray-900`, dark mode uses `dark:hover:bg-gray-700 dark:hover:text-white`, and focus uses a `focus:ring-2` with the relevant primary color.
 - Segmented controls use adjacent bordered buttons, `h-8 w-8`, `text-xs`, and rounded caps only on the first and last buttons (`rounded-s-md` and `rounded-e-md`). The selected item uses the app's `primary-700` in light mode and `primary-600` in dark mode with white text.
 - Disabled controls must remain visibly disabled and must not imply interactivity through the global pointer cursor rule.
+- Speed-dial action labels float beside their buttons over a dimmed overlay, so render them as chips (`rounded-md bg-white px-2 py-1 shadow-xs dark:bg-gray-700`) instead of inheriting unconditioned muted text. Leave the chip text color unset so it inherits the button's `text-gray-500 hover:text-gray-900` / `dark:text-gray-400 dark:hover:text-white` exactly like the icon, and use a named `group/label` on the parent button so `group-hover/label:bg-gray-100` / `dark:group-hover/label:bg-gray-600` also matches the button's hover surface.
 
 ### Forms and datepickers
 
@@ -138,6 +139,7 @@ Layout guidance:
 - Use bold, large numeric values (`text-2xl font-bold`) and muted labels; keep gain/loss direction explicit with text and an up/down indicator.
 - Progress tracks are compact (`h-1`) with a full red negative track and a green positive fill. Use `rounded-full` for the track and fill.
 - Chart panels use white/gray-800 surfaces, a subtle border and shadow in normal mode, and responsive fixed chart height such as `h-80` when not fullscreen.
+- Stock name rows may pair the name with a company logo tile. Tiles are `rounded-md` with a white surface and a subtle border in both modes; a missing or failed logo uses the same tile shape with a `gray-200`/`gray-900` placeholder surface and an inline-SVG glyph, which must stay visible on normal and hover surfaces in both modes. Table rows use 32px tiles, portfolio holding rows use 48px on mobile and 56px from `sm` up, and the stock detail header uses 40px.
 - Loading and empty states are centered with flex alignment, include semantic `role="status"`, and keep the visible message or accessible label.
 
 ### Responsive behavior
