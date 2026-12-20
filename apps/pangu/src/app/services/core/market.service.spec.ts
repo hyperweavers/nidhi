@@ -1334,4 +1334,118 @@ describe('MarketService', () => {
       req.flush({ totalRecords: 0, dataList: [] });
     });
   });
+
+  describe('getCorporateActions', () => {
+    it('posts one batched request per event type and merges pages', () => {
+      let result: unknown;
+      service.getCorporateActions(['13616']).subscribe((res) => {
+        result = res;
+      });
+
+      const emptyPage = {
+        searchresult: [],
+        pagesummary: {
+          totalRecords: 0,
+          totalpages: 0,
+          pagesize: 500,
+          pageno: 1,
+        },
+      };
+      const dividendReq = httpMock.expectOne(
+        (r) => r.url === Constants.api.CORPORATE_DIVIDEND,
+      );
+      expect(dividendReq.request.method).toBe('POST');
+      expect(dividendReq.request.body).toMatchObject({
+        filterValue: ['13616'],
+        filterType: 'company',
+        duration: 'default',
+        pageNo: 1,
+        pageSize: 500,
+      });
+      dividendReq.flush({
+        searchresult: [{ companyId: '13616', value: 19 }],
+        pagesummary: {
+          totalRecords: 2,
+          totalpages: 2,
+          pagesize: 500,
+          pageno: 1,
+        },
+      });
+
+      const dividendPage2 = httpMock.expectOne(
+        (r) => r.url === Constants.api.CORPORATE_DIVIDEND,
+      );
+      expect(dividendPage2.request.body.pageNo).toBe(2);
+      dividendPage2.flush({
+        searchresult: [{ companyId: '13616', value: 22 }],
+        pagesummary: {
+          totalRecords: 2,
+          totalpages: 2,
+          pagesize: 500,
+          pageno: 2,
+        },
+      });
+
+      for (const url of [
+        Constants.api.CORPORATE_BONUS,
+        Constants.api.CORPORATE_SPLIT,
+        Constants.api.CORPORATE_RIGHTS,
+      ]) {
+        httpMock.expectOne((r) => r.url === url).flush(emptyPage);
+      }
+
+      expect(
+        (result as { dividend: { value: number }[] }).dividend.map(
+          (d) => d.value,
+        ),
+      ).toEqual([19, 22]);
+      httpMock.verify();
+    });
+
+    it('falls back to an empty page when an endpoint errors', () => {
+      let result: unknown;
+      service.getCorporateActions(['13616']).subscribe((res) => {
+        result = res;
+      });
+
+      httpMock
+        .expectOne((r) => r.url === Constants.api.CORPORATE_DIVIDEND)
+        .error(new ErrorEvent('network error'));
+
+      const emptyPage = {
+        searchresult: [],
+        pagesummary: {
+          totalRecords: 0,
+          totalpages: 0,
+          pagesize: 500,
+          pageno: 1,
+        },
+      };
+      for (const url of [
+        Constants.api.CORPORATE_BONUS,
+        Constants.api.CORPORATE_SPLIT,
+        Constants.api.CORPORATE_RIGHTS,
+      ]) {
+        httpMock.expectOne((r) => r.url === url).flush(emptyPage);
+      }
+
+      expect((result as { dividend: unknown[] }).dividend).toEqual([]);
+      httpMock.verify();
+    });
+
+    it('returns empty arrays without HTTP calls for no companies', () => {
+      let result: unknown;
+      service.getCorporateActions([]).subscribe((res) => {
+        result = res;
+      });
+
+      expect(result).toEqual({
+        dividend: [],
+        bonus: [],
+        split: [],
+        rights: [],
+      });
+      httpMock.verify();
+    });
+  });
 });

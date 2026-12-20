@@ -12,6 +12,7 @@ import { Direction } from '../../models/market';
 import { Holding, Portfolio, TransactionType } from '../../models/portfolio';
 import { MarketService } from '../../services/core/market.service';
 import { StorageService } from '../../services/core/storage.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { PortfolioService } from '../../services/portfolio.service';
 import { PortfolioPage } from './portfolio.page';
 
@@ -103,6 +104,8 @@ const emptyPortfolio: Portfolio = {
   totalDecline: { percentage: 0, value: 0 },
 };
 
+const holdingTwrrsSubject = new BehaviorSubject<Map<string, number>>(new Map());
+
 describe('PortfolioPage', () => {
   let component: PortfolioPage;
   let fixture: ComponentFixture<PortfolioPage>;
@@ -158,6 +161,13 @@ describe('PortfolioPage', () => {
     await TestBed.configureTestingModule({
       imports: [PortfolioPage],
       providers: [
+        {
+          provide: DashboardService,
+          useValue: {
+            getHoldingTwrrs$: () => holdingTwrrsSubject.asObservable(),
+            getPortfolioTwrr$: () => of(undefined),
+          },
+        },
         provideRouter([]),
         { provide: LOGGER, useFactory: loggerStub },
         { provide: PortfolioService, useFactory: portfolioServiceStub },
@@ -244,6 +254,13 @@ describe('PortfolioPage', () => {
       TestBed.configureTestingModule({
         imports: [PortfolioPage],
         providers: [
+          {
+            provide: DashboardService,
+            useValue: {
+              getHoldingTwrrs$: () => of(new Map()),
+              getPortfolioTwrr$: () => of(undefined),
+            },
+          },
           provideRouter([]),
           { provide: LOGGER, useFactory: loggerStub },
           {
@@ -585,6 +602,13 @@ describe('PortfolioPage', () => {
       TestBed.configureTestingModule({
         imports: [PortfolioPage],
         providers: [
+          {
+            provide: DashboardService,
+            useValue: {
+              getHoldingTwrrs$: () => of(new Map()),
+              getPortfolioTwrr$: () => of(undefined),
+            },
+          },
           provideRouter([]),
           { provide: LOGGER, useFactory: loggerStub },
           { provide: PortfolioService, useFactory: portfolioServiceStub },
@@ -626,6 +650,13 @@ describe('PortfolioPage', () => {
       TestBed.configureTestingModule({
         imports: [PortfolioPage],
         providers: [
+          {
+            provide: DashboardService,
+            useValue: {
+              getHoldingTwrrs$: () => of(new Map()),
+              getPortfolioTwrr$: () => of(undefined),
+            },
+          },
           provideRouter([]),
           { provide: LOGGER, useFactory: loggerStub },
           { provide: PortfolioService, useFactory: portfolioServiceStub },
@@ -665,6 +696,13 @@ describe('PortfolioPage', () => {
       TestBed.configureTestingModule({
         imports: [PortfolioPage],
         providers: [
+          {
+            provide: DashboardService,
+            useValue: {
+              getHoldingTwrrs$: () => of(new Map()),
+              getPortfolioTwrr$: () => of(undefined),
+            },
+          },
           provideRouter([]),
           { provide: LOGGER, useFactory: loggerStub },
           { provide: PortfolioService, useFactory: portfolioServiceStub },
@@ -1588,5 +1626,270 @@ describe('PortfolioPage', () => {
       expect(emitted!.holdings[4].name).toContain('Missing C');
       expect(emitted!.holdings[5].name).toContain('Missing D');
     }));
+  });
+
+  describe('getHoldingXirrPercent', () => {
+    beforeEach(fakeAsync(() => {
+      createComponent();
+      fixture.detectChanges();
+    }));
+
+    it('returns undefined when xirr is missing', () => {
+      expect(
+        component.getHoldingXirrPercent({ ...mockHolding } as Holding),
+      ).toBeUndefined();
+    });
+
+    it('hides xirr for holdings younger than 30 days', () => {
+      const young = {
+        ...mockHolding,
+        xirr: 0.25,
+        transactions: [
+          { ...mockHolding.transactions[0], date: Date.now() - 1000 },
+        ],
+      } as Holding;
+      expect(component.getHoldingXirrPercent(young)).toBeUndefined();
+    });
+
+    it('returns percent for older holdings', () => {
+      const old = { ...mockHolding, xirr: 0.25 } as Holding;
+      expect(component.getHoldingXirrPercent(old)).toBe(25);
+    });
+
+    it('returns TWRR percent from the twrrs map for seasoned holdings', fakeAsync(() => {
+      holdingTwrrsSubject.next(new Map([['RELIANCE', 0.1]]));
+      tick();
+      expect(component.getHoldingTwrrPercent(mockHolding as Holding)).toBe(10);
+    }));
+
+    it('hides TWRR for young holdings and unknown symbols', fakeAsync(() => {
+      holdingTwrrsSubject.next(new Map([['RELIANCE', 0.1]]));
+      tick();
+      const young = {
+        ...mockHolding,
+        transactions: [
+          { ...mockHolding.transactions[0], date: Date.now() - 1000 },
+        ],
+      } as Holding;
+      expect(component.getHoldingTwrrPercent(young)).toBeUndefined();
+      expect(
+        component.getHoldingTwrrPercent({
+          ...mockHolding,
+          vendorCode: { etm: { primary: 'UNKNOWN' } },
+        } as Holding),
+      ).toBeUndefined();
+    }));
+
+    it('sorts by XIRR ascending with undefined last', fakeAsync(() => {
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [
+          { ...mockHolding, xirr: 0.3 },
+          { ...mockSellHolding, xirr: 0.1 },
+          { ...mockHolding, id: 'h3', name: 'No Xirr Co' },
+        ],
+      });
+      tick();
+      component.sortPortfolio('xirr' as never, 'asc' as never);
+      tick();
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual([
+          'TCS',
+          'Reliance Industries',
+          'No Xirr Co',
+        ]);
+      });
+    }));
+
+    it('filters by TWRR gainers using the twrrs map', fakeAsync(() => {
+      holdingTwrrsSubject.next(
+        new Map([
+          ['RELIANCE', 0.1],
+          ['TCS', -0.05],
+        ]),
+      );
+      tick();
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [mockHolding, mockSellHolding],
+      });
+      tick();
+      component.filterPortfolio('twrr_gainers' as never);
+      tick();
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual(['Reliance Industries']);
+      });
+    }));
+
+    it('sorts by TWRR descending with undefined last', fakeAsync(() => {
+      holdingTwrrsSubject.next(
+        new Map([
+          ['RELIANCE', 0.1],
+          ['TCS', 0.3],
+        ]),
+      );
+      tick();
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [
+          mockHolding,
+          mockSellHolding,
+          { ...mockHolding, id: 'h3', name: 'No Twrr Co' },
+        ],
+      });
+      tick();
+      component.sortPortfolio('twrr' as never, 'dsc' as never);
+      tick();
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual([
+          'TCS',
+          'Reliance Industries',
+          'No Twrr Co',
+        ]);
+      });
+    }));
+
+    it('filters by XIRR losers', fakeAsync(() => {
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [
+          { ...mockHolding, xirr: 0.2 },
+          { ...mockSellHolding, xirr: -0.1 },
+        ],
+      });
+      tick();
+      component.filterPortfolio('xirr_losers' as never);
+      tick(300);
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual(['TCS']);
+      });
+    }));
+
+    it('filters by TWRR losers', fakeAsync(() => {
+      holdingTwrrsSubject.next(
+        new Map([
+          ['RELIANCE', 0.1],
+          ['TCS', -0.05],
+        ]),
+      );
+      tick();
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [mockHolding, mockSellHolding],
+      });
+      tick();
+      component.filterPortfolio('twrr_losers' as never);
+      tick(300);
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual(['TCS']);
+      });
+    }));
+
+    it('filters by XIRR gainers', fakeAsync(() => {
+      portfolioSubject.next({
+        ...mockPortfolio,
+        holdings: [
+          { ...mockHolding, xirr: 0.2 },
+          { ...mockSellHolding, xirr: -0.1 },
+        ],
+      });
+      tick();
+      component.filterPortfolio('xirr_gainers' as never);
+      tick(300);
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings.map((h) => h.name)).toEqual(['Reliance Industries']);
+      });
+    }));
+
+    it('sorts by XIRR with all values undefined keeps holdings', fakeAsync(() => {
+      portfolioSubject.next({ ...mockPortfolio });
+      tick();
+      component.sortPortfolio('xirr' as never, 'asc' as never);
+      tick(300);
+      component.portfolio$.subscribe((p) => {
+        expect(p.holdings).toHaveLength(1);
+      });
+    }));
+
+    it('percentColorClass colours by sign', () => {
+      expect(component.percentColorClass(5)).toContain('text-green-500');
+      expect(component.percentColorClass(0)).toContain('text-green-500');
+      expect(component.percentColorClass(-1)).toContain('text-red-600');
+      expect(component.percentColorClass(undefined)).toBe('');
+    });
+
+    it('getHoldingWeightPercent computes share of portfolio', () => {
+      const holding = { ...mockHolding, marketValue: 25000 } as Holding;
+      expect(component.getHoldingWeightPercent(holding, 100000)).toBe(25);
+      expect(component.getHoldingWeightPercent(holding, 0)).toBeUndefined();
+      expect(component.getHoldingWeightPercent(holding, -5)).toBeUndefined();
+      expect(
+        component.getHoldingWeightPercent(
+          { ...holding, marketValue: undefined } as Holding,
+          100,
+        ),
+      ).toBe(0);
+    });
+
+    it('openMetricSheet and close work', () => {
+      component.openMetricSheet('twrr');
+      expect(component.metricSheet()).toBe('twrr');
+      component.closeMetricSheet();
+      expect(component.metricSheet()).toBeUndefined();
+    });
+
+    it('xirr/twrr filters exclude holdings without values', fakeAsync(() => {
+      holdingTwrrsSubject.next(new Map());
+      tick();
+      for (const filter of [
+        'xirr_gainers',
+        'xirr_losers',
+        'twrr_gainers',
+        'twrr_losers',
+      ] as const) {
+        portfolioSubject.next({ ...mockPortfolio });
+        tick();
+        component.filterPortfolio(filter as never);
+        tick(300);
+        component.portfolio$.subscribe((p) => {
+          expect(p.holdings).toHaveLength(0);
+        });
+      }
+    }));
+
+    it('measures sticky section height from header and footer', () => {
+      const header = document.createElement('header');
+      const footer = document.createElement('footer');
+      header.getBoundingClientRect = () => ({ height: 112 }) as DOMRect;
+      footer.getBoundingClientRect = () => ({ height: 52 }) as DOMRect;
+      document.body.append(header, footer);
+      try {
+        (component as any).measureTableSectionHeight();
+        expect(component.tableSectionHeight()).toBe('calc(100dvh - 164px)');
+        (component as any).observeTableChrome();
+      } finally {
+        header.remove();
+        footer.remove();
+      }
+    });
+
+    it('observeTableChrome tolerates a missing ResizeObserver', () => {
+      const original = (globalThis as any).ResizeObserver;
+      (globalThis as any).ResizeObserver = undefined;
+      try {
+        expect(() => (component as any).observeTableChrome()).not.toThrow();
+      } finally {
+        (globalThis as any).ResizeObserver = original;
+      }
+    });
+
+    it('returns undefined when there are no transactions', () => {
+      const empty = {
+        ...mockHolding,
+        xirr: 0.25,
+        transactions: [],
+      } as Holding;
+      expect(component.getHoldingXirrPercent(empty)).toBeUndefined();
+    });
   });
 });

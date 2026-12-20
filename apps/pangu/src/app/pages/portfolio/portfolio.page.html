@@ -1,555 +1,783 @@
-<div class="flex h-full flex-col pb-4">
+<div class="overflow-y-auto pb-4" [style.height]="tableSectionHeight()">
   @if (portfolio$ | async; as portfolio) { @if (portfolio.investment > 0 ||
   portfolio.marketValue > 0) {
   <!-- Summary -->
   <dl
-    class="m-4 flex justify-between rounded-md border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+    class="m-4 grid shrink-0 grid-cols-2 gap-x-4 gap-y-4 rounded-md border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
   >
-    <div class="flex flex-col">
-      <div>
-        <dd class="mb-2 text-gray-500 dark:text-gray-400">Investment</dd>
-        <dt class="text-lg font-extrabold">
-          &#8377;{{ portfolio.investment | valueOrPlaceholder }}
-        </dt>
-      </div>
-      <div class="mt-6">
-        <dd class="mb-2 text-gray-500 dark:text-gray-400">Market Value</dd>
-        <dt class="text-lg font-extrabold">
-          &#8377;{{ portfolio.marketValue | valueOrPlaceholder }}
-        </dt>
-      </div>
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">Investment</dd>
+      <dt class="text-lg font-extrabold">
+        &#8377;{{ portfolio.investment | valueOrPlaceholder }}
+      </dt>
     </div>
-    <div class="ms-6 flex flex-col">
-      <div>
-        <dd class="mb-2 text-gray-500 dark:text-gray-400">Day Profit/Loss</dd>
-        <dt
-          class="text-lg font-extrabold"
-          [ngClass]="portfolio.dayProfitLoss.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">Market Value</dd>
+      <dt class="text-lg font-extrabold">
+        &#8377;{{ portfolio.marketValue | valueOrPlaceholder }}
+      </dt>
+    </div>
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">Day Profit/Loss</dd>
+      <dt
+        class="text-lg font-extrabold"
+        [ngClass]="portfolio.dayProfitLoss.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+      >
+        &#8377;{{ portfolio.dayProfitLoss.value | valueOrPlaceholder }}
+        <span class="text-sm font-normal"
+          >({{ portfolio.dayProfitLoss.percentage | valueOrPlaceholder
+          }}%)</span
         >
-          &#8377;{{ portfolio.dayProfitLoss.value | valueOrPlaceholder }}
-          <span class="text-sm font-normal"
-            >({{ portfolio.dayProfitLoss.percentage | valueOrPlaceholder
-            }}%)</span
-          >
-        </dt>
-      </div>
-      <div class="mt-6">
-        <dd class="mb-2 text-gray-500 dark:text-gray-400">Total Profit/Loss</dd>
-        <dt
-          class="text-lg font-extrabold"
-          [ngClass]="portfolio.totalProfitLoss.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+      </dt>
+    </div>
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">Total Profit/Loss</dd>
+      <dt
+        class="text-lg font-extrabold"
+        [ngClass]="portfolio.totalProfitLoss.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+      >
+        &#8377;{{ portfolio.totalProfitLoss.value | valueOrPlaceholder }}
+        <span class="text-sm font-normal"
+          >({{ portfolio.totalProfitLoss.percentage | valueOrPlaceholder
+          }}%)</span
         >
-          &#8377;{{ portfolio.totalProfitLoss.value | valueOrPlaceholder }}
-          <span class="text-sm font-normal"
-            >({{ portfolio.totalProfitLoss.percentage | valueOrPlaceholder
-            }}%)</span
-          >
-        </dt>
-      </div>
+      </dt>
+    </div>
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">
+        <button
+          type="button"
+          (click)="openMetricSheet('xirr')"
+          class="cursor-help underline decoration-dotted underline-offset-4"
+        >
+          XIRR
+        </button>
+      </dd>
+      <dt
+        class="text-lg font-extrabold"
+        [ngClass]="portfolio.xirr !== undefined && portfolio.xirr >= 0 ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+      >
+        @if (portfolio.xirr !== undefined) { {{ portfolio.xirr * 100 |
+        valueOrPlaceholder }}% } @else { {{ undefined | valueOrPlaceholder }} }
+      </dt>
+    </div>
+    <div>
+      <dd class="mb-2 text-gray-500 dark:text-gray-400">
+        <button
+          type="button"
+          (click)="openMetricSheet('twrr')"
+          class="cursor-help underline decoration-dotted underline-offset-4"
+        >
+          TWRR (5Y)
+        </button>
+      </dd>
+      <dt
+        class="text-lg font-extrabold"
+        [ngClass]="portfolioTwrr() !== undefined && (portfolioTwrr() ?? 0) >= 0 ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+      >
+        @if (getPortfolioTwrrPercent() !== undefined) { {{
+        getPortfolioTwrrPercent() | valueOrPlaceholder }}% } @else { {{
+        undefined | valueOrPlaceholder }} }
+      </dt>
     </div>
   </dl>
   } }
 
-  <!-- Table Header -->
   <div
-    class="flex flex-col items-center justify-between space-y-3 p-4 pt-2 md:flex-row md:space-y-0 md:space-x-4"
+    class="sticky top-0 z-10 flex h-full flex-col bg-gray-50 dark:bg-gray-900"
   >
-    <!-- Search -->
-    <div class="w-full md:w-64 xl:w-96">
-      <div class="flex items-center">
-        <label for="simple-search" class="sr-only">Search</label>
-        <div class="relative w-full">
-          <div
-            class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
-          >
-            <svg
-              aria-hidden="true"
-              class="h-5 w-5 text-gray-500 dark:text-gray-400"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </div>
-          <input
-            [(ngModel)]="portfolioSearchQuery"
-            type="text"
-            class="focus:ring-primary-500 focus:border-primary-500 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2 pl-10 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-            placeholder="Search"
-          />
-        </div>
-      </div>
-    </div>
-
+    <!-- Table Header -->
     <div
-      class="flex w-full shrink-0 flex-col items-stretch justify-end space-y-3 md:w-auto md:flex-row md:items-center md:space-y-0 md:space-x-3"
+      class="flex shrink-0 flex-col items-center justify-between space-y-3 p-4 pt-2 md:flex-row md:space-y-0 md:space-x-4"
     >
-      <div class="flex space-x-3">
-        <!-- Sort -->
-        <div class="flex w-full items-center md:w-auto">
-          <button
-            id="sortDropdownButton"
-            data-dropdown-toggle="sortDropdown"
-            class="hover:text-primary-700 flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
-            type="button"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-              class="mr-2 h-4 w-4 text-gray-400"
-              viewBox="0 0 24 24"
-              fill="currentColor"
+      <!-- Search -->
+      <div class="w-full md:w-64 xl:w-96">
+        <div class="flex items-center">
+          <label for="simple-search" class="sr-only">Search</label>
+          <div class="relative w-full">
+            <div
+              class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3"
             >
-              <path
-                stroke="currentColor"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M7 4v16M7 4l3 3M7 4 4 7m9-3h6l-6 6h6m-6.5 10 3.5-7 3.5 7M14 18h4"
-              />
-            </svg>
-
-            Sort
-            <svg
-              class="-mr-1 ml-1.5 h-5 w-5"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                clip-rule="evenodd"
-                fill-rule="evenodd"
-                d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-              />
-            </svg>
-          </button>
-
-          <div
-            id="sortDropdown"
-            class="z-10 hidden w-44 divide-y divide-gray-100 rounded-sm bg-white shadow-sm dark:divide-gray-600 dark:bg-gray-700"
-          >
-            <ul
-              class="py-1 text-sm text-gray-700 dark:text-gray-200"
-              aria-labelledby="sortDropdown"
-            >
-              <li
-                (click)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.ASC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.ASC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              <svg
+                aria-hidden="true"
+                class="h-5 w-5 text-gray-500 dark:text-gray-400"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+                xmlns="http://www.w3.org/2000/svg"
               >
-                <div class="flex">
-                  Company Name
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 6v13m0-13 4 4m-4-4-4 4"
-                    />
-                  </svg>
-                </div>
-              </li>
-              <li
-                (click)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.DSC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.DSC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                <div class="flex">
-                  Company Name
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 19V5m0 14-4-4m4 4 4-4"
-                    />
-                  </svg>
-                </div>
-              </li>
-              <li
-                (click)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.ASC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.ASC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                <div class="flex">
-                  Day Profit/Loss
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 6v13m0-13 4 4m-4-4-4 4"
-                    />
-                  </svg>
-                </div>
-              </li>
-              <li
-                (click)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.DSC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.DSC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                <div class="flex">
-                  Day Profit/Loss
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 19V5m0 14-4-4m4 4 4-4"
-                    />
-                  </svg>
-                </div>
-              </li>
-              <li
-                (click)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.ASC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.ASC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                <div class="flex">
-                  Overall Profit/Loss
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 6v13m0-13 4 4m-4-4-4 4"
-                    />
-                  </svg>
-                </div>
-              </li>
-              <li
-                (click)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.DSC)"
-                (keydown.enter)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.DSC)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                <div class="flex">
-                  Overall Profit/Loss
-
-                  <svg
-                    class="h-5 w-5 text-gray-800 dark:text-white"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 19V5m0 14-4-4m4 4 4-4"
-                    />
-                  </svg>
-                </div>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Filter -->
-        <div class="flex w-full items-center md:w-auto">
-          <button
-            id="filterDropdownButton"
-            data-dropdown-toggle="filterDropdown"
-            class="hover:text-primary-700 flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
-            type="button"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-              class="mr-2 h-4 w-4 text-gray-400"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V3z"
-                clip-rule="evenodd"
-              />
-            </svg>
-            Filter
-            <svg
-              class="-mr-1 ml-1.5 h-5 w-5"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                clip-rule="evenodd"
-                fill-rule="evenodd"
-                d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-              />
-            </svg>
-          </button>
-
-          <div
-            id="filterDropdown"
-            class="z-10 hidden w-44 divide-y divide-gray-100 rounded-sm bg-white shadow-sm dark:divide-gray-600 dark:bg-gray-700"
-          >
-            <ul
-              class="py-1 text-sm text-gray-700 dark:text-gray-200"
-              aria-labelledby="filterDropdownButton"
-            >
-              <li
-                (click)="clearPortfolioFilters()"
-                (keydown.enter)="clearPortfolioFilters()"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                All
-              </li>
-              <li
-                (click)="filterPortfolio(PortfolioFilter.DAY_GAINERS)"
-                (keydown.enter)="filterPortfolio(PortfolioFilter.DAY_GAINERS)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                Day Gainers
-              </li>
-              <li
-                (click)="filterPortfolio(PortfolioFilter.DAY_LOSERS)"
-                (keydown.enter)="filterPortfolio(PortfolioFilter.DAY_LOSERS)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                Day Losers
-              </li>
-              <li
-                (click)="filterPortfolio(PortfolioFilter.OVERALL_GAINERS)"
-                (keydown.enter)="filterPortfolio(PortfolioFilter.OVERALL_GAINERS)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                Overall Gainers
-              </li>
-              <li
-                (click)="filterPortfolio(PortfolioFilter.OVERALL_LOSERS)"
-                (keydown.enter)="filterPortfolio(PortfolioFilter.OVERALL_LOSERS)"
-                tabindex="0"
-                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-              >
-                Overall Losers
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Clear Filters & Sort -->
-        <div class="flex items-center md:w-auto">
-          <button
-            (click)="clearFiltersAndSort()"
-            class="hover:text-primary-700 flex items-center justify-center rounded-md border border-gray-200 bg-white px-2 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
-            type="button"
-            title="Clear Filters & Sort"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-4 w-4"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  @if (portfolio$ | async; as portfolio) { @if (portfolio.holdings.length > 0) {
-  <!-- Virtual Scroll Table -->
-  <div
-    class="flex flex-1 flex-col overflow-hidden shadow-sm sm:mx-4 sm:rounded-md sm:border sm:border-gray-200 sm:dark:border-gray-700"
-  >
-    <div
-      class="flex bg-gray-50 text-center text-xs font-bold whitespace-nowrap text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400"
-    >
-      <div class="min-w-0 flex-1 p-2 text-left">
-        <div class="whitespace-nowrap">Company (Qty)</div>
-        <div>Avg. Price (&#8377;)</div>
-        <div>Investment (&#8377;)</div>
-      </div>
-      <div class="w-24 shrink-0 p-2 text-center">
-        <div>Day P/L (&#8377;)</div>
-        <div>Day P/L (%)</div>
-        <div>LTP (&#8377;)</div>
-      </div>
-      <div class="w-28 shrink-0 p-2 text-center">
-        <div>Total P/L (&#8377;)</div>
-        <div>Total P/L (%)</div>
-        <div>Cur. Val. (&#8377;)</div>
-      </div>
-    </div>
-
-    <cdk-virtual-scroll-viewport itemSize="77" class="w-full max-w-full flex-1">
-      <!-- Data rows -->
-      <ng-template
-        cdkVirtualFor
-        let-holding
-        [cdkVirtualForOf]="portfolio.holdings"
-        trackBy
-      >
-        <div
-          [routerLink]="['/' + Routes.STOCKS, holding.vendorCode.etm.primary]"
-          class="flex cursor-pointer border-b bg-white text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
-        >
-          <div class="flex min-w-0 flex-1 items-center gap-2 p-2">
-            <app-stock-icon
-              [stockId]="holding.vendorCode.etm.primary"
-              variant="xl"
+                <path
+                  fill-rule="evenodd"
+                  d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </div>
+            <input
+              [(ngModel)]="portfolioSearchQuery"
+              type="text"
+              class="focus:ring-primary-500 focus:border-primary-500 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2 pl-10 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              placeholder="Search"
             />
-            <div class="min-w-0 flex-1">
-              <div class="flex min-w-0">
-                <div class="truncate font-medium text-gray-900 dark:text-white">
-                  {{ holding.name | valueOrPlaceholder }}
+          </div>
+        </div>
+      </div>
+
+      <div
+        class="flex w-full shrink-0 flex-col items-stretch justify-end space-y-3 md:w-auto md:flex-row md:items-center md:space-y-0 md:space-x-3"
+      >
+        <div class="flex space-x-3">
+          <!-- Sort -->
+          <div class="flex w-full items-center md:w-auto">
+            <button
+              id="sortDropdownButton"
+              data-dropdown-toggle="sortDropdown"
+              class="hover:text-primary-700 flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
+              type="button"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                class="mr-2 h-4 w-4 text-gray-400"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M7 4v16M7 4l3 3M7 4 4 7m9-3h6l-6 6h6m-6.5 10 3.5-7 3.5 7M14 18h4"
+                />
+              </svg>
+
+              Sort
+              <svg
+                class="-mr-1 ml-1.5 h-5 w-5"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path
+                  clip-rule="evenodd"
+                  fill-rule="evenodd"
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                />
+              </svg>
+            </button>
+
+            <div
+              id="sortDropdown"
+              class="z-10 hidden w-44 divide-y divide-gray-100 rounded-sm bg-white shadow-sm dark:divide-gray-600 dark:bg-gray-700"
+            >
+              <ul
+                class="py-1 text-sm text-gray-700 dark:text-gray-200"
+                aria-labelledby="sortDropdown"
+              >
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.ASC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.ASC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Company Name
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 6v13m0-13 4 4m-4-4-4 4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.DSC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.NAME, PortfolioSortOrder.DSC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Company Name
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 19V5m0 14-4-4m4 4 4-4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.ASC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.ASC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Day Profit/Loss
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 6v13m0-13 4 4m-4-4-4 4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.DSC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.DAY_PROFIT_LOSS, PortfolioSortOrder.DSC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Day Profit/Loss
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 19V5m0 14-4-4m4 4 4-4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.ASC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.ASC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Overall Profit/Loss
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 6v13m0-13 4 4m-4-4-4 4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.DSC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.OVERALL_PROFIT_LOSS, PortfolioSortOrder.DSC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    Overall Profit/Loss
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 19V5m0 14-4-4m4 4 4-4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.XIRR, PortfolioSortOrder.ASC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.XIRR, PortfolioSortOrder.ASC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    XIRR
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 6v13m0-13 4 4m-4-4-4 4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.XIRR, PortfolioSortOrder.DSC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.XIRR, PortfolioSortOrder.DSC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    XIRR
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 19V5m0 14-4-4m4 4 4-4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.TWRR, PortfolioSortOrder.ASC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.TWRR, PortfolioSortOrder.ASC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    TWRR
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 6v13m0-13 4 4m-4-4-4 4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+                <li
+                  (click)="sortPortfolio(PortfolioSortType.TWRR, PortfolioSortOrder.DSC)"
+                  (keydown.enter)="sortPortfolio(PortfolioSortType.TWRR, PortfolioSortOrder.DSC)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  <div class="flex">
+                    TWRR
+
+                    <svg
+                      class="h-5 w-5 text-gray-800 dark:text-white"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 19V5m0 14-4-4m4 4 4-4"
+                      />
+                    </svg>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Filter -->
+          <div class="flex w-full items-center md:w-auto">
+            <button
+              id="filterDropdownButton"
+              data-dropdown-toggle="filterDropdown"
+              class="hover:text-primary-700 flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
+              type="button"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                class="mr-2 h-4 w-4 text-gray-400"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V3z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              Filter
+              <svg
+                class="-mr-1 ml-1.5 h-5 w-5"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <path
+                  clip-rule="evenodd"
+                  fill-rule="evenodd"
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                />
+              </svg>
+            </button>
+
+            <div
+              id="filterDropdown"
+              class="z-10 hidden w-44 divide-y divide-gray-100 rounded-sm bg-white shadow-sm dark:divide-gray-600 dark:bg-gray-700"
+            >
+              <ul
+                class="py-1 text-sm text-gray-700 dark:text-gray-200"
+                aria-labelledby="filterDropdownButton"
+              >
+                <li
+                  (click)="clearPortfolioFilters()"
+                  (keydown.enter)="clearPortfolioFilters()"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  All
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.DAY_GAINERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.DAY_GAINERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  Day Gainers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.DAY_LOSERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.DAY_LOSERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  Day Losers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.OVERALL_GAINERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.OVERALL_GAINERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  Overall Gainers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.OVERALL_LOSERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.OVERALL_LOSERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  Overall Losers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.XIRR_GAINERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.XIRR_GAINERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  XIRR Gainers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.XIRR_LOSERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.XIRR_LOSERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  XIRR Losers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.TWRR_GAINERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.TWRR_GAINERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  TWRR Gainers
+                </li>
+                <li
+                  (click)="filterPortfolio(PortfolioFilter.TWRR_LOSERS)"
+                  (keydown.enter)="filterPortfolio(PortfolioFilter.TWRR_LOSERS)"
+                  tabindex="0"
+                  class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                >
+                  TWRR Losers
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Clear Filters & Sort -->
+          <div class="flex items-center md:w-auto">
+            <button
+              (click)="clearFiltersAndSort()"
+              class="hover:text-primary-700 flex items-center justify-center rounded-md border border-gray-200 bg-white px-2 py-2 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:z-10 focus:ring-4 focus:ring-gray-200 focus:outline-hidden md:w-auto dark:border-gray-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white dark:focus:ring-gray-700"
+              type="button"
+              title="Clear Filters & Sort"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-4 w-4"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (portfolio$ | async; as portfolio) { @if (portfolio.holdings.length > 0)
+    {
+    <!-- Virtual Scroll Table -->
+    <div
+      class="flex min-h-0 flex-1 flex-col overflow-hidden shadow-sm sm:mx-4 sm:rounded-md sm:border sm:border-gray-200 sm:dark:border-gray-700"
+    >
+      <div
+        class="flex shrink-0 bg-gray-50 text-center text-xs font-bold text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400"
+      >
+        <div class="min-w-0 flex-1 p-2 text-left">
+          <div class="whitespace-nowrap">Company (Qty)</div>
+          <div>Avg. Price (&#8377;)</div>
+          <div>Investment (&#8377;)</div>
+        </div>
+        <div class="w-20 shrink-0 p-2 text-center sm:w-24">
+          <div>Day P/L (&#8377;)</div>
+          <div>Day P/L (%)</div>
+          <div>LTP (&#8377;)</div>
+        </div>
+        <div class="w-24 shrink-0 p-2 text-center sm:w-28">
+          <div>Total P/L (&#8377;)</div>
+          <div>Total P/L (%)</div>
+          <div>Cur. Val. (&#8377;)</div>
+        </div>
+        <div class="w-20 shrink-0 p-2 text-center sm:w-24">
+          <div class="whitespace-nowrap">
+            <button
+              type="button"
+              (click)="openMetricSheet('xirr')"
+              class="cursor-help whitespace-nowrap underline decoration-dotted underline-offset-4"
+            >
+              XIRR (%)
+            </button>
+          </div>
+          <div class="whitespace-nowrap">
+            <button
+              type="button"
+              (click)="openMetricSheet('twrr')"
+              class="cursor-help whitespace-nowrap underline decoration-dotted underline-offset-4"
+            >
+              TWRR 5Y (%)
+            </button>
+          </div>
+          <div class="whitespace-nowrap">Weight (%)</div>
+        </div>
+      </div>
+
+      <cdk-virtual-scroll-viewport
+        itemSize="77"
+        class="w-full max-w-full flex-1"
+      >
+        <!-- Data rows -->
+        <ng-template
+          cdkVirtualFor
+          let-holding
+          [cdkVirtualForOf]="portfolio.holdings"
+          trackBy
+        >
+          <div
+            [routerLink]="['/' + Routes.STOCKS, holding.vendorCode.etm.primary]"
+            class="flex cursor-pointer border-b bg-white text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-2 p-2">
+              <app-stock-icon
+                [stockId]="holding.vendorCode.etm.primary"
+                variant="xl"
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex min-w-0">
+                  <div
+                    class="truncate font-medium text-gray-900 dark:text-white"
+                  >
+                    {{ holding.name | valueOrPlaceholder }}
+                  </div>
+                  <div class="shrink-0 ps-0.5">
+                    ({{ holding.quantity | valueOrPlaceholder: '1.0-0' }})
+                  </div>
                 </div>
-                <div class="shrink-0 ps-0.5">
-                  ({{ holding.quantity | valueOrPlaceholder: '1.0-0' }})
+                <div class="truncate">
+                  {{ holding.averagePrice | valueOrPlaceholder }}
+                </div>
+                <div class="truncate">
+                  {{ holding.investment | valueOrPlaceholder }}
                 </div>
               </div>
-              <div>{{ holding.averagePrice | valueOrPlaceholder }}</div>
-              <div>{{ holding.investment | valueOrPlaceholder }}</div>
+            </div>
+            <div
+              class="w-20 shrink-0 p-2 text-center sm:w-24"
+              [ngClass]="holding.quote?.nse?.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+            >
+              <div>
+                {{ ((holding.quote?.nse?.change?.value ?? 0) * (holding.quantity
+                ?? 0)) | valueOrPlaceholder }}
+              </div>
+              <div>
+                ({{
+                $safeNavigationMigration(holding.quote?.nse?.change?.percentage)
+                | valueOrPlaceholder }}%)
+              </div>
+              <div>
+                {{ $safeNavigationMigration(holding.quote?.nse?.price) |
+                valueOrPlaceholder }}
+              </div>
+            </div>
+            <div
+              class="w-24 shrink-0 p-2 text-center sm:w-28"
+              [ngClass]="holding.totalProfitLoss?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+            >
+              <div>
+                {{ $safeNavigationMigration(holding.totalProfitLoss?.value) |
+                valueOrPlaceholder }}
+              </div>
+              <div>
+                ({{
+                $safeNavigationMigration(holding.totalProfitLoss?.percentage) |
+                valueOrPlaceholder }}%)
+              </div>
+              <div>{{ holding.marketValue | valueOrPlaceholder }}</div>
+            </div>
+            <div
+              class="flex w-24 shrink-0 flex-col items-center justify-center p-2 text-center"
+            >
+              <div
+                [ngClass]="percentColorClass(getHoldingXirrPercent(holding))"
+              >
+                {{ getHoldingXirrPercent(holding) | valueOrPlaceholder }}
+              </div>
+              <div
+                [ngClass]="percentColorClass(getHoldingTwrrPercent(holding))"
+              >
+                {{ getHoldingTwrrPercent(holding) | valueOrPlaceholder }}
+              </div>
+              <div>
+                {{ getHoldingWeightPercent(holding, portfolio.marketValue) |
+                valueOrPlaceholder }}
+              </div>
             </div>
           </div>
-          <div
-            class="w-24 shrink-0 p-2 text-center"
-            [ngClass]="holding.quote?.nse?.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
-          >
-            <div>
-              {{ ((holding.quote?.nse?.change?.value ?? 0) * (holding.quantity
-              ?? 0)) | valueOrPlaceholder }}
-            </div>
-            <div>
-              ({{
-              $safeNavigationMigration(holding.quote?.nse?.change?.percentage) |
-              valueOrPlaceholder }}%)
-            </div>
-            <div>
-              {{ $safeNavigationMigration(holding.quote?.nse?.price) |
-              valueOrPlaceholder }}
-            </div>
-          </div>
-          <div
-            class="w-28 shrink-0 p-2 text-center"
-            [ngClass]="holding.totalProfitLoss?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
-          >
-            <div>
-              {{ $safeNavigationMigration(holding.totalProfitLoss?.value) |
-              valueOrPlaceholder }}
-            </div>
-            <div>
-              ({{ $safeNavigationMigration(holding.totalProfitLoss?.percentage)
-              | valueOrPlaceholder }}%)
-            </div>
-            <div>{{ holding.marketValue | valueOrPlaceholder }}</div>
-          </div>
-        </div>
-      </ng-template>
-    </cdk-virtual-scroll-viewport>
-  </div>
-  } @else {
-  <div
-    class="flex flex-1 flex-col items-center justify-center text-center text-gray-500 dark:text-gray-400"
-    role="status"
-  >
-    <svg
-      class="mx-auto mb-4 h-12 w-12"
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 20 20"
+        </ng-template>
+      </cdk-virtual-scroll-viewport>
+    </div>
+    } @else {
+    <div
+      class="flex flex-1 flex-col items-center justify-center text-center text-gray-500 dark:text-gray-400"
+      role="status"
     >
-      <path
-        stroke="currentColor"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        d="M10 11V6m0 8h.01M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-      />
-    </svg>
+      <svg
+        class="mx-auto mb-4 h-12 w-12"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 20 20"
+      >
+        <path
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M10 11V6m0 8h.01M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+        />
+      </svg>
 
-    <p>
-      @if (portfolio.investment > 0 || portfolio.marketValue > 0) { No matching
-      results found!<br />Please change your search term/filters. } @else { No
-      Holdings! }
-    </p>
+      <p>
+        @if (portfolio.investment > 0 || portfolio.marketValue > 0) { No
+        matching results found!<br />Please change your search term/filters. }
+        @else { No Holdings! }
+      </p>
+    </div>
+    } } @else {
+    <div class="flex flex-1 items-center justify-center" role="status">
+      <svg
+        aria-hidden="true"
+        class="h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
+        viewBox="0 0 100 101"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
+          fill="currentColor"
+        />
+        <path
+          d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
+          fill="currentFill"
+        />
+      </svg>
+      <span class="sr-only">Loading...</span>
+    </div>
+    }
   </div>
-  } } @else {
-  <div class="flex flex-1 items-center justify-center" role="status">
-    <svg
-      aria-hidden="true"
-      class="h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
-      viewBox="0 0 100 101"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-        fill="currentColor"
-      />
-      <path
-        d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-        fill="currentFill"
-      />
-    </svg>
-    <span class="sr-only">Loading...</span>
-  </div>
-  }
+
+  <app-metric-info-sheet
+    [metric]="metricSheet()"
+    (closed)="closeMetricSheet()"
+  />
 </div>

@@ -3,278 +3,434 @@
   [id]="drawerId()"
   [attr.data-drawer-target]="drawerId()"
   data-drawer-placement="right"
-  class="fixed top-0 right-0 z-50 h-full w-full max-w-xs translate-x-full overflow-y-auto bg-white p-4 transition-transform dark:bg-gray-800"
+  class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xs translate-x-full flex-col bg-white transition-transform dark:bg-gray-800"
   tabindex="-1"
   aria-labelledby="drawer-label"
   aria-hidden="true"
 >
-  <h5
-    id="drawer-label"
-    class="mb-6 inline-flex items-center text-sm font-semibold text-gray-500 uppercase dark:text-gray-400"
-  >
-    @if (mode() === 'add') {
-      {{ selectedType() === TransactionType.SELL ? 'Sell' : 'Buy' }} Stock
-    } @else {
-      Edit Transaction
-    }
-  </h5>
-
-  <button
-    (click)="resetForm()"
-    type="button"
-    [attr.data-drawer-dismiss]="drawerId()"
-    [attr.aria-controls]="drawerId()"
-    class="absolute top-2.5 right-2.5 inline-flex items-center rounded-md bg-transparent p-1.5 text-sm text-gray-400 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-600 dark:hover:text-white"
-  >
-    <svg
-      aria-hidden="true"
-      class="h-5 w-5"
-      fill="currentColor"
-      viewBox="0 0 20 20"
-      xmlns="http://www.w3.org/2000/svg"
+  <div class="min-h-0 flex-1 overflow-y-auto p-4">
+    <h5
+      id="drawer-label"
+      class="mb-6 inline-flex items-center text-sm font-semibold text-gray-500 uppercase dark:text-gray-400"
     >
-      <path
-        fill-rule="evenodd"
-        d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-        clip-rule="evenodd"
-      ></path>
-    </svg>
-    <span class="sr-only">Close</span>
-  </button>
+      @if (mode() === 'add') {
+        {{ typeLabel(activeType()) }} Stock
+      } @else {
+        Edit Transaction
+      }
+    </h5>
 
-  <div class="space-y-4">
-    <!-- Transaction Type -->
-    <div>
-      <span
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        id="transaction-type-label"
-        >Transaction Type</span
+    <button
+      (click)="resetForm()"
+      type="button"
+      [attr.data-drawer-dismiss]="drawerId()"
+      [attr.aria-controls]="drawerId()"
+      class="absolute top-2.5 right-2.5 inline-flex items-center rounded-md bg-transparent p-1.5 text-sm text-gray-400 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-600 dark:hover:text-white"
+    >
+      <svg
+        aria-hidden="true"
+        class="h-5 w-5"
+        fill="currentColor"
+        viewBox="0 0 20 20"
+        xmlns="http://www.w3.org/2000/svg"
       >
-      <div
-        class="inline-flex overflow-hidden rounded-md border border-gray-200 shadow-xs disabled:opacity-60 dark:border-gray-600"
-        role="group"
-        aria-labelledby="transaction-type-label"
-        [attr.aria-disabled]="mode() === 'edit'"
-      >
-        <button
-          type="button"
-          (click)="setTransactionType(TransactionType.BUY)"
-          [disabled]="mode() === 'edit'"
-          [attr.aria-pressed]="selectedType() === TransactionType.BUY"
-          [class]="
-            selectedType() === TransactionType.BUY
-              ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
-              : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
-          "
-          class="inline-flex h-8 items-center justify-center px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-          [ngClass]="
-            mode() === 'edit'
-              ? ''
-              : selectedType() === TransactionType.BUY
-                ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
-                : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-          "
+        <path
+          fill-rule="evenodd"
+          d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+          clip-rule="evenodd"
+        ></path>
+      </svg>
+      <span class="sr-only">Close</span>
+    </button>
+
+    <div class="space-y-4">
+      <!-- Transaction Type -->
+      <div>
+        <label
+          for="transactionType"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Transaction Type</label
         >
-          Buy
-        </button>
-        <button
-          type="button"
-          (click)="setTransactionType(TransactionType.SELL)"
+        <select
+          id="transactionType"
+          name="transactionType"
+          [value]="dropdownValue()"
           [disabled]="mode() === 'edit'"
-          [attr.aria-pressed]="selectedType() === TransactionType.SELL"
-          [class]="
-            selectedType() === TransactionType.SELL
-              ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
-              : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
-          "
-          class="inline-flex h-8 items-center justify-center border-l border-gray-200 px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600"
-          [ngClass]="
-            mode() === 'edit'
-              ? ''
-              : selectedType() === TransactionType.SELL
-                ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
-                : 'hover:bg-gray-100 dark:hover:bg-gray-700'
-          "
+          (change)="onTypeDropdownChange($any($event.target).value)"
+          class="focus:ring-primary-500 focus:border-primary-500 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
         >
-          Sell
-        </button>
+          <option value="BUY">Buy</option>
+          <option value="SELL">Sell</option>
+          <option value="DIVIDEND">Dividend</option>
+          <option value="BONUS">Bonus</option>
+          <option value="SPLIT">Split</option>
+          <option value="rights">Rights</option>
+          <option value="BUYBACK">Buyback</option>
+          <option value="delisting">Delisting</option>
+        </select>
       </div>
-    </div>
-    <!-- Company -->
-    <div>
-      <label
-        for="search-stock"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Company</label
-      >
-      <app-stock-search
-        id="stock-search"
-        [mode]="selectedType() === TransactionType.SELL ? 'sell' : 'buy'"
-        [(query)]="name"
-        (stockSelected)="selectStock($event)"
-        placeholder="Type company name/symbol..."
-      />
-    </div>
-
-    <!-- Date -->
-    <div>
-      <label
-        for="date"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Date</label
-      >
-
-      <div class="relative">
-        <div
-          class="pointer-events-none absolute inset-y-0 inset-s-0 flex items-center ps-3.5"
-        >
-          <svg
-            class="h-4 w-4 text-gray-500 dark:text-gray-400"
-            aria-hidden="true"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="currentColor"
-            viewBox="0 0 20 20"
+      @if (showRightsToggle()) {
+        <div>
+          <span
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            id="rights-type-label"
+            >Rights action</span
           >
-            <path
-              d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H2a2 2 0 0 0-2 2v2h20V4ZM0 18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"
-            />
-          </svg>
+          <div
+            class="inline-flex overflow-hidden rounded-md border border-gray-200 shadow-xs disabled:opacity-60 dark:border-gray-600"
+            role="group"
+            aria-labelledby="rights-type-label"
+            [attr.aria-disabled]="mode() === 'edit'"
+          >
+            <button
+              type="button"
+              (click)="setTransactionType(TransactionType.RIGHTS_SUBSCRIBE)"
+              [disabled]="mode() === 'edit'"
+              [attr.aria-pressed]="
+                selectedType() === TransactionType.RIGHTS_SUBSCRIBE
+              "
+              [class]="
+                selectedType() === TransactionType.RIGHTS_SUBSCRIBE
+                  ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
+                  : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
+              "
+              class="inline-flex h-8 items-center justify-center px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              [ngClass]="
+                mode() === 'edit'
+                  ? ''
+                  : selectedType() === TransactionType.RIGHTS_SUBSCRIBE
+                    ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              "
+            >
+              Subscribe
+            </button>
+            <button
+              type="button"
+              (click)="setTransactionType(TransactionType.RIGHTS_SELL)"
+              [disabled]="mode() === 'edit'"
+              [attr.aria-pressed]="
+                selectedType() === TransactionType.RIGHTS_SELL
+              "
+              [class]="
+                selectedType() === TransactionType.RIGHTS_SELL
+                  ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
+                  : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
+              "
+              class="inline-flex h-8 items-center justify-center border-l border-gray-200 px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600"
+              [ngClass]="
+                mode() === 'edit'
+                  ? ''
+                  : selectedType() === TransactionType.RIGHTS_SELL
+                    ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              "
+            >
+              Sell rights
+            </button>
+          </div>
         </div>
+      }
+      @if (showDelistingToggle()) {
+        <div>
+          <span
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            id="delisting-type-label"
+            >Delisting action</span
+          >
+          <div
+            class="inline-flex overflow-hidden rounded-md border border-gray-200 shadow-xs disabled:opacity-60 dark:border-gray-600"
+            role="group"
+            aria-labelledby="delisting-type-label"
+            [attr.aria-disabled]="mode() === 'edit'"
+          >
+            <button
+              type="button"
+              (click)="setTransactionType(TransactionType.DELISTING_EXIT)"
+              [disabled]="mode() === 'edit'"
+              [attr.aria-pressed]="
+                selectedType() === TransactionType.DELISTING_EXIT
+              "
+              [class]="
+                selectedType() === TransactionType.DELISTING_EXIT
+                  ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
+                  : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
+              "
+              class="inline-flex h-8 items-center justify-center px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              [ngClass]="
+                mode() === 'edit'
+                  ? ''
+                  : selectedType() === TransactionType.DELISTING_EXIT
+                    ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              "
+            >
+              Exit offer
+            </button>
+            <button
+              type="button"
+              (click)="setTransactionType(TransactionType.DELISTING_WRITEOFF)"
+              [disabled]="mode() === 'edit'"
+              [attr.aria-pressed]="
+                selectedType() === TransactionType.DELISTING_WRITEOFF
+              "
+              [class]="
+                selectedType() === TransactionType.DELISTING_WRITEOFF
+                  ? 'bg-primary-700 dark:bg-primary-600 text-white focus:z-10 focus:ring-2'
+                  : 'bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-300'
+              "
+              class="inline-flex h-8 items-center justify-center border-l border-gray-200 px-4 text-xs font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600"
+              [ngClass]="
+                mode() === 'edit'
+                  ? ''
+                  : selectedType() === TransactionType.DELISTING_WRITEOFF
+                    ? 'hover:bg-primary-800 focus:ring-primary-300 dark:hover:bg-primary-700 dark:focus:ring-primary-800'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-700'
+              "
+            >
+              Write-off
+            </button>
+          </div>
+        </div>
+      }
+      <!-- Company -->
+      <div>
+        <label
+          for="search-stock"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Company</label
+        >
+        <app-stock-search
+          id="stock-search"
+          [mode]="searchMode()"
+          [(query)]="name"
+          (stockSelected)="selectStock($event)"
+          placeholder="Type company name/symbol..."
+        />
+      </div>
+
+      <!-- Date -->
+      <div>
+        <label
+          for="date"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Date</label
+        >
+
+        <div class="relative">
+          <div
+            class="pointer-events-none absolute inset-y-0 inset-s-0 flex items-center ps-3.5"
+          >
+            <svg
+              class="h-4 w-4 text-gray-500 dark:text-gray-400"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H2a2 2 0 0 0-2 2v2h20V4ZM0 18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"
+              />
+            </svg>
+          </div>
+          <input
+            #dateInput
+            type="text"
+            name="date"
+            id="date"
+            [(ngModel)]="date"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 ps-10 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="DD/MM/YYYY"
+            required
+            readonly
+          />
+        </div>
+      </div>
+
+      <!-- Price -->
+      @if (!isZeroPriceType()) {
+        <div>
+          <label
+            for="price"
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            >{{ priceLabel() }}</label
+          >
+          <input
+            type="number"
+            name="price"
+            id="price"
+            [(ngModel)]="price"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="0"
+            required
+          />
+        </div>
+      }
+
+      <!-- Quantity -->
+      @if (activeType() !== TransactionType.SPLIT) {
+        <div>
+          <label
+            for="quantity"
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            >{{ quantityLabel() }}</label
+          >
+          <input
+            type="number"
+            name="quantity"
+            id="quantity"
+            [(ngModel)]="quantity"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="0"
+            required
+          />
+        </div>
+      }
+
+      <!-- Amount received (dividend / rights-sell) -->
+      @if (
+        activeType() === TransactionType.DIVIDEND ||
+        activeType() === TransactionType.RIGHTS_SELL
+      ) {
+        <div>
+          <label
+            for="amount"
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            >Amount received (₹, optional)</label
+          >
+          <input
+            type="number"
+            name="amount"
+            id="amount"
+            [(ngModel)]="amount"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="0"
+          />
+        </div>
+      }
+
+      <!-- Split face values -->
+      @if (activeType() === TransactionType.SPLIT) {
+        <div>
+          <label
+            for="ratioFrom"
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            >Old face value (₹)</label
+          >
+          <input
+            type="number"
+            name="ratioFrom"
+            id="ratioFrom"
+            [(ngModel)]="ratioFrom"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="10"
+            required
+          />
+        </div>
+        <div>
+          <label
+            for="ratioTo"
+            class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+            >New face value (₹)</label
+          >
+          <input
+            type="number"
+            name="ratioTo"
+            id="ratioTo"
+            [(ngModel)]="ratioTo"
+            class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+            placeholder="0"
+            required
+          />
+        </div>
+      }
+
+      <!-- Gross (read-only) -->
+      <div>
+        <label
+          for="gross"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Gross Amount</label
+        >
         <input
-          #dateInput
-          type="text"
-          name="date"
-          id="date"
-          [(ngModel)]="date"
-          class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 ps-10 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-          placeholder="DD/MM/YYYY"
-          required
+          type="number"
+          name="gross"
+          id="gross"
+          [value]="gross()"
+          class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full cursor-default rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+          placeholder="0"
           readonly
         />
       </div>
-    </div>
 
-    <!-- Price -->
-    <div>
-      <label
-        for="price"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Price</label
-      >
-      <input
-        type="number"
-        name="price"
-        id="price"
-        [(ngModel)]="price"
-        class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        placeholder="0"
-        required
-      />
-    </div>
-
-    <!-- Quantity -->
-    <div>
-      <label
-        for="quantity"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Quantity</label
-      >
-      <input
-        type="number"
-        name="quantity"
-        id="quantity"
-        [(ngModel)]="quantity"
-        class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        placeholder="0"
-        required
-      />
-    </div>
-
-    <!-- Gross (read-only) -->
-    <div>
-      <label
-        for="gross"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Gross Amount</label
-      >
-      <input
-        type="number"
-        name="gross"
-        id="gross"
-        [value]="gross()"
-        class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full cursor-default rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        placeholder="0"
-        readonly
-      />
-    </div>
-
-    <!-- Charges -->
-    <div>
-      <label
-        for="charges"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Charges (optional)</label
-      >
-      <input
-        type="number"
-        name="charges"
-        id="charges"
-        [(ngModel)]="charges"
-        class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        placeholder="0"
-      />
-    </div>
-
-    <!-- Net (read-only) -->
-    <div>
-      <label
-        for="net"
-        class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
-        >Net Amount</label
-      >
-      <input
-        type="number"
-        name="net"
-        id="net"
-        [value]="net()"
-        class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full cursor-default rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
-        placeholder="0"
-        readonly
-      />
-    </div>
-
-    @if (transactionFormError()) {
+      <!-- Charges -->
       <div>
-        <p class="mt-4 text-sm text-red-600 dark:text-red-500">
-          {{ transactionFormError() }}
-        </p>
+        <label
+          for="charges"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Charges (optional)</label
+        >
+        <input
+          type="number"
+          name="charges"
+          id="charges"
+          [(ngModel)]="charges"
+          class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+          placeholder="0"
+        />
       </div>
-    }
 
-    <div
-      class="bottom-0 left-0 flex w-full justify-center space-x-4 pb-4 md:absolute md:px-4"
-    >
-      <button
-        (click)="save()"
-        type="submit"
-        class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex w-full justify-center rounded-md px-5 py-2.5 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden"
-      >
-        @if (mode() === 'add') {
-          {{ selectedType() === TransactionType.SELL ? 'Sell' : 'Buy' }}
-        } @else {
-          Save
-        }
-      </button>
-      <button
-        (click)="resetForm()"
-        type="button"
-        [attr.data-drawer-dismiss]="drawerId()"
-        [attr.aria-controls]="drawerId()"
-        class="focus:ring-primary-300 inline-flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:z-10 focus:ring-4 focus:outline-hidden dark:border-gray-500 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white dark:focus:ring-gray-600"
-      >
-        Cancel
-      </button>
+      <!-- Net (read-only) -->
+      <div>
+        <label
+          for="net"
+          class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+          >Net Amount</label
+        >
+        <input
+          type="number"
+          name="net"
+          id="net"
+          [value]="net()"
+          class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full cursor-default rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+          placeholder="0"
+          readonly
+        />
+      </div>
+
+      @if (transactionFormError()) {
+        <div>
+          <p class="mt-4 text-sm text-red-600 dark:text-red-500">
+            {{ transactionFormError() }}
+          </p>
+        </div>
+      }
     </div>
+  </div>
+
+  <div
+    class="flex flex-none justify-center space-x-4 bg-white px-4 pt-2 pb-4 dark:bg-gray-800"
+  >
+    <button
+      (click)="save()"
+      type="submit"
+      class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex w-full justify-center rounded-md px-5 py-2.5 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden"
+    >
+      @if (mode() === 'add') {
+        {{ typeLabel(activeType()) }}
+      } @else {
+        Save
+      }
+    </button>
+    <button
+      (click)="resetForm()"
+      type="button"
+      [attr.data-drawer-dismiss]="drawerId()"
+      [attr.aria-controls]="drawerId()"
+      class="focus:ring-primary-300 inline-flex w-full items-center justify-center rounded-md border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus:z-10 focus:ring-4 focus:outline-hidden dark:border-gray-500 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 dark:hover:text-white dark:focus:ring-gray-600"
+    >
+      Cancel
+    </button>
   </div>
 </div>
 

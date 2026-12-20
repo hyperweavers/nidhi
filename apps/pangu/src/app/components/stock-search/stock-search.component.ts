@@ -59,7 +59,9 @@ export class StockSearchComponent {
 
   private readonly searchBox = viewChild<ElementRef>('searchBox');
 
-  public readonly mode = input<'sitewide' | 'buy' | 'sell'>('sitewide');
+  public readonly mode = input<'sitewide' | 'buy' | 'sell' | 'events'>(
+    'sitewide',
+  );
   public readonly placeholder = input('Search stocks');
   public readonly autoFocus = input(false);
   public readonly query = model('');
@@ -99,13 +101,14 @@ export class StockSearchComponent {
         filter((q) => q.length >= Constants.configs.defaults.MIN_SEARCH_CHARS),
         switchMap((query) =>
           iif(
-            () => this.mode() === 'sell',
+            () => this.mode() === 'sell' || this.mode() === 'events',
             this.portfolioService.portfolio$.pipe(
               map((portfolio) =>
                 portfolio.holdings.filter(
                   (h) =>
-                    h.quantity &&
-                    h.quantity > 0 &&
+                    // 'events' also lists sold-out holdings (dividend/bonus/split on past holdings).
+                    (this.mode() === 'events' ||
+                      (h.quantity && h.quantity > 0)) &&
                     h.name.toLowerCase().includes(query.toLowerCase()),
                 ),
               ),

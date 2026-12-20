@@ -739,4 +739,232 @@ describe('TransactionDrawerComponent', () => {
       expect(component.date()).toBe('');
     });
   });
+
+  describe('event type transactions', () => {
+    function setupEventSave(type: TransactionType): void {
+      createComponent();
+      component.selectedType.set(type);
+      fixture.detectChanges();
+      component.selectedStock.set(mockHolding);
+      component.name.set('Reliance Industries');
+      component.date.set('01/01/2020');
+      component.charges.set(0);
+    }
+
+    it('saves a dividend with net amount and eligible quantity', fakeAsync(() => {
+      setupEventSave(TransactionType.DIVIDEND);
+      component.quantity.set(200);
+      component.price.set(19);
+      component.amount.set(3700);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.DIVIDEND,
+          quantity: 200,
+          price: 19,
+          amount: 3700,
+          eligibleQuantity: 200,
+        }),
+      );
+    }));
+
+    it('saves a bonus with zero price regardless of price input', fakeAsync(() => {
+      setupEventSave(TransactionType.BONUS);
+      component.quantity.set(100);
+      component.price.set(999);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.BONUS,
+          quantity: 100,
+          price: 0,
+        }),
+      );
+    }));
+
+    it('saves a split with face-value ratios and zero quantity', fakeAsync(() => {
+      setupEventSave(TransactionType.SPLIT);
+      component.ratioFrom.set(10);
+      component.ratioTo.set(2);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.SPLIT,
+          quantity: 0,
+          price: 0,
+          ratioFrom: 10,
+          ratioTo: 2,
+        }),
+      );
+    }));
+
+    it('rejects a split without face values', fakeAsync(() => {
+      setupEventSave(TransactionType.SPLIT);
+      component.save();
+      tick();
+      expect(component.transactionFormError()).toContain('invalid');
+      expect(mockStorageService.addOrUpdate).not.toHaveBeenCalled();
+    }));
+
+    it('saves rights sell with amount, and rights subscribe like buy', fakeAsync(() => {
+      setupEventSave(TransactionType.RIGHTS_SELL);
+      component.quantity.set(10);
+      component.price.set(20);
+      component.amount.set(195);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.RIGHTS_SELL,
+          amount: 195,
+        }),
+      );
+
+      setupEventSave(TransactionType.RIGHTS_SUBSCRIBE);
+      component.quantity.set(10);
+      component.price.set(1257);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.RIGHTS_SUBSCRIBE,
+          quantity: 10,
+          price: 1257,
+        }),
+      );
+    }));
+
+    it('saves buyback and delisting write-off', fakeAsync(() => {
+      setupEventSave(TransactionType.BUYBACK);
+      component.quantity.set(40);
+      component.price.set(600);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.BUYBACK,
+          quantity: 40,
+          price: 600,
+        }),
+      );
+
+      setupEventSave(TransactionType.DELISTING_WRITEOFF);
+      component.quantity.set(10);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.DELISTING_WRITEOFF,
+          price: 0,
+        }),
+      );
+    }));
+
+    it('rejects a dividend with neither amount nor per-share price', fakeAsync(() => {
+      setupEventSave(TransactionType.DIVIDEND);
+      component.quantity.set(200);
+      component.save();
+      tick();
+      expect(component.transactionFormError()).toContain('invalid');
+    }));
+
+    it('computes net for sell-like event types', () => {
+      createComponent();
+      component.selectedType.set(TransactionType.BUYBACK);
+      component.price.set(600);
+      component.quantity.set(40);
+      component.charges.set(10);
+      expect(component.net()).toBe(23990);
+      component.selectedType.set(TransactionType.RIGHTS_SUBSCRIBE);
+      expect(component.net()).toBe(24010);
+    });
+
+    it('saves a dividend from amount alone (zero per-share)', fakeAsync(() => {
+      setupEventSave(TransactionType.DIVIDEND);
+      component.quantity.set(200);
+      component.price.set(0);
+      component.amount.set(3800);
+      component.save();
+      tick();
+      expect(mockStorageService.addOrUpdate).toHaveBeenCalledWith(
+        mockHolding,
+        expect.objectContaining({
+          type: TransactionType.DIVIDEND,
+          amount: 3800,
+        }),
+      );
+    }));
+
+    it('labels event fields and search modes per type', () => {
+      createComponent();
+      component.selectedType.set(TransactionType.DIVIDEND);
+      expect(component.priceLabel()).toContain('per share');
+      expect(component.quantityLabel()).toBe('Eligible shares');
+      expect(component.searchMode()).toBe('events');
+      expect(component.isZeroPriceType()).toBe(false);
+
+      component.selectedType.set(TransactionType.BONUS);
+      expect(component.isZeroPriceType()).toBe(true);
+      expect(component.quantityLabel()).toBe('Extra shares received');
+
+      component.selectedType.set(TransactionType.SELL);
+      expect(component.searchMode()).toBe('sell');
+      expect(component.isEventType()).toBe(false);
+    });
+
+    it('labels every transaction type and field', () => {
+      createComponent();
+      const expected: [TransactionType, string][] = [
+        [TransactionType.BUY, 'Buy'],
+        [TransactionType.SELL, 'Sell'],
+        [TransactionType.DIVIDEND, 'Dividend'],
+        [TransactionType.BONUS, 'Bonus'],
+        [TransactionType.SPLIT, 'Split'],
+        [TransactionType.RIGHTS_SUBSCRIBE, 'Rights Subscribe'],
+        [TransactionType.RIGHTS_SELL, 'Rights Sell'],
+        [TransactionType.BUYBACK, 'Buyback'],
+        [TransactionType.DELISTING_EXIT, 'Delisting Exit'],
+        [TransactionType.DELISTING_WRITEOFF, 'Delisting Write-off'],
+      ];
+      for (const [type, label] of expected) {
+        expect(component.typeLabel(type)).toBe(label);
+        component.selectedType.set(type);
+        expect(component.priceLabel()).toBeTruthy();
+        expect(component.quantityLabel()).toBeTruthy();
+      }
+      expect(component.typeLabel('UNKNOWN' as TransactionType)).toBe(
+        'Transaction',
+      );
+    });
+
+    it('onTypeDropdownChange maps grouped rights/delisting values', () => {
+      createComponent();
+      component.onTypeDropdownChange('rights');
+      expect(component.selectedType()).toBe(TransactionType.RIGHTS_SUBSCRIBE);
+      expect(component.dropdownValue()).toBe('rights');
+      expect(component.showRightsToggle()).toBe(true);
+      expect(component.showDelistingToggle()).toBe(false);
+
+      component.onTypeDropdownChange('delisting');
+      expect(component.selectedType()).toBe(TransactionType.DELISTING_EXIT);
+      expect(component.dropdownValue()).toBe('delisting');
+      expect(component.showDelistingToggle()).toBe(true);
+
+      component.onTypeDropdownChange('DIVIDEND');
+      expect(component.selectedType()).toBe(TransactionType.DIVIDEND);
+      expect(component.dropdownValue()).toBe(TransactionType.DIVIDEND);
+      expect(component.showRightsToggle()).toBe(false);
+      expect(component.showDelistingToggle()).toBe(false);
+    });
+  });
 });

@@ -85,15 +85,147 @@ export class TransactionDrawerComponent implements AfterViewInit {
   public readonly price = signal(0);
   public readonly quantity = signal(0);
   public readonly charges = signal(0);
-  public readonly gross = computed(() => this.price() * this.quantity());
-  public readonly net = computed(
+  /** Net cash actually received (dividend / rights-sell only; 0 = derive from qty×price). */
+  public readonly amount = signal(0);
+  /** Split only: old (ratioFrom) and new (ratioTo) face values. */
+  public readonly ratioFrom = signal(0);
+  public readonly ratioTo = signal(0);
+
+  /** Single merged type dropdown value (rights/delisting subtypes collapse to their group). */
+  public readonly dropdownValue = computed<string>(() => {
+    const type = this.activeType();
+    if (
+      type === TransactionType.RIGHTS_SUBSCRIBE ||
+      type === TransactionType.RIGHTS_SELL
+    ) {
+      return 'rights';
+    }
+    if (
+      type === TransactionType.DELISTING_EXIT ||
+      type === TransactionType.DELISTING_WRITEOFF
+    ) {
+      return 'delisting';
+    }
+
+    return type;
+  });
+
+  public readonly showRightsToggle = computed(
     () =>
-      this.gross() +
-      (this.selectedType() === TransactionType.SELL ||
-      this.editContext()?.transaction.type === TransactionType.SELL
-        ? -this.charges()
-        : this.charges()),
+      this.activeType() === TransactionType.RIGHTS_SUBSCRIBE ||
+      this.activeType() === TransactionType.RIGHTS_SELL,
   );
+
+  public readonly showDelistingToggle = computed(
+    () =>
+      this.activeType() === TransactionType.DELISTING_EXIT ||
+      this.activeType() === TransactionType.DELISTING_WRITEOFF,
+  );
+
+  public readonly activeType = computed<TransactionType>(() =>
+    this.mode() === 'edit'
+      ? (this.editContext()?.transaction.type ?? this.selectedType())
+      : this.selectedType(),
+  );
+
+  public readonly isEventType = computed(
+    () =>
+      this.activeType() !== TransactionType.BUY &&
+      this.activeType() !== TransactionType.SELL,
+  );
+
+  public readonly isZeroPriceType = computed(
+    () =>
+      this.activeType() === TransactionType.BONUS ||
+      this.activeType() === TransactionType.SPLIT ||
+      this.activeType() === TransactionType.DELISTING_WRITEOFF,
+  );
+
+  public readonly searchMode = computed<'buy' | 'sell' | 'events'>(() => {
+    const type = this.selectedType();
+    if (type === TransactionType.BUY) return 'buy';
+    if (
+      type === TransactionType.DIVIDEND ||
+      type === TransactionType.BONUS ||
+      type === TransactionType.SPLIT
+    ) {
+      return 'events';
+    }
+
+    return 'sell';
+  });
+
+  public readonly priceLabel = computed(() => {
+    switch (this.activeType()) {
+      case TransactionType.DIVIDEND:
+        return 'Dividend per share (₹)';
+      case TransactionType.RIGHTS_SELL:
+        return 'Price per right (₹)';
+      case TransactionType.RIGHTS_SUBSCRIBE:
+        return 'Rights issue price (₹)';
+      case TransactionType.BUYBACK:
+        return 'Buyback price (₹)';
+      case TransactionType.DELISTING_EXIT:
+        return 'Exit price (₹)';
+      default:
+        return 'Price';
+    }
+  });
+
+  public readonly quantityLabel = computed(() => {
+    switch (this.activeType()) {
+      case TransactionType.DIVIDEND:
+        return 'Eligible shares';
+      case TransactionType.BONUS:
+        return 'Extra shares received';
+      case TransactionType.RIGHTS_SELL:
+        return 'Rights sold';
+      case TransactionType.RIGHTS_SUBSCRIBE:
+        return 'Shares subscribed';
+      case TransactionType.BUYBACK:
+        return 'Accepted shares';
+      default:
+        return 'Quantity';
+    }
+  });
+
+  public typeLabel(type: TransactionType): string {
+    switch (type) {
+      case TransactionType.BUY:
+        return 'Buy';
+      case TransactionType.SELL:
+        return 'Sell';
+      case TransactionType.DIVIDEND:
+        return 'Dividend';
+      case TransactionType.BONUS:
+        return 'Bonus';
+      case TransactionType.SPLIT:
+        return 'Split';
+      case TransactionType.RIGHTS_SUBSCRIBE:
+        return 'Rights Subscribe';
+      case TransactionType.RIGHTS_SELL:
+        return 'Rights Sell';
+      case TransactionType.BUYBACK:
+        return 'Buyback';
+      case TransactionType.DELISTING_EXIT:
+        return 'Delisting Exit';
+      case TransactionType.DELISTING_WRITEOFF:
+        return 'Delisting Write-off';
+      default:
+        return 'Transaction';
+    }
+  }
+
+  public readonly gross = computed(() => this.price() * this.quantity());
+  public readonly net = computed(() => {
+    const sellLike =
+      this.activeType() === TransactionType.SELL ||
+      this.activeType() === TransactionType.BUYBACK ||
+      this.activeType() === TransactionType.DELISTING_EXIT ||
+      this.activeType() === TransactionType.RIGHTS_SELL;
+
+    return this.gross() + (sellLike ? -this.charges() : this.charges());
+  });
 
   public showSearchResults = signal(false);
   public showTransactionProgress = signal(false);
@@ -131,12 +263,19 @@ export class TransactionDrawerComponent implements AfterViewInit {
           this.marketService.search(query),
           this.portfolioService.portfolio$.pipe(
             map((portfolio) =>
-              portfolio.holdings.filter(
-                (holding) =>
-                  holding.quantity &&
-                  holding.quantity > 0 &&
-                  holding.name.toLowerCase().includes(query.toLowerCase()),
-              ),
+              portfolio.holdings.filter((holding) => {
+                const type = this.selectedType();
+                const allowsSoldOut =
+                  type === TransactionType.DIVIDEND ||
+                  type === TransactionType.BONUS ||
+                  type === TransactionType.SPLIT;
+
+                return (
+                  (allowsSoldOut ||
+                    (holding.quantity && holding.quantity > 0)) &&
+                  holding.name.toLowerCase().includes(query.toLowerCase())
+                );
+              }),
             ),
           ),
         ),
@@ -155,6 +294,9 @@ export class TransactionDrawerComponent implements AfterViewInit {
         this.price.set(context.transaction.price || 0);
         this.quantity.set(context.transaction.quantity || 0);
         this.charges.set(context.transaction.charges || 0);
+        this.amount.set(context.transaction.amount || 0);
+        this.ratioFrom.set(context.transaction.ratioFrom || 0);
+        this.ratioTo.set(context.transaction.ratioTo || 0);
 
         this.datepicker?.setDate(
           new Date(context.transaction.date || Date.now()),
@@ -167,6 +309,16 @@ export class TransactionDrawerComponent implements AfterViewInit {
   public setTransactionType(type: TransactionType): void {
     this.selectedType.set(type);
     this.selectedStock.set(undefined);
+  }
+
+  public onTypeDropdownChange(value: string): void {
+    if (value === 'rights') {
+      this.setTransactionType(TransactionType.RIGHTS_SUBSCRIBE);
+    } else if (value === 'delisting') {
+      this.setTransactionType(TransactionType.DELISTING_EXIT);
+    } else if (value) {
+      this.setTransactionType(value as TransactionType);
+    }
   }
 
   public ngAfterViewInit(): void {
@@ -273,6 +425,9 @@ export class TransactionDrawerComponent implements AfterViewInit {
     this.price.set(0);
     this.quantity.set(0);
     this.charges.set(0);
+    this.amount.set(0);
+    this.ratioFrom.set(0);
+    this.ratioTo.set(0);
 
     this.resetDatepicker();
 
@@ -283,15 +438,65 @@ export class TransactionDrawerComponent implements AfterViewInit {
     this.showStatusModal.set(false);
   }
 
+  private isValidForType(type: TransactionType): boolean {
+    if (!this.date()) return false;
+    if (this.charges() < 0) return false;
+
+    switch (type) {
+      case TransactionType.BONUS:
+      case TransactionType.DELISTING_WRITEOFF:
+        return this.quantity() > 0;
+      case TransactionType.SPLIT:
+        return this.ratioFrom() > 0 && this.ratioTo() > 0;
+      case TransactionType.DIVIDEND:
+        return this.quantity() > 0 && (this.amount() > 0 || this.price() > 0);
+      case TransactionType.RIGHTS_SELL:
+        return this.quantity() > 0 && (this.amount() > 0 || this.price() > 0);
+      default:
+        return this.price() > 0 && this.quantity() > 0;
+    }
+  }
+
+  private buildTypeFields(type: TransactionType): {
+    price: number;
+    quantity: number;
+    amount?: number;
+    eligibleQuantity?: number;
+    ratioFrom?: number;
+    ratioTo?: number;
+  } {
+    switch (type) {
+      case TransactionType.BONUS:
+      case TransactionType.DELISTING_WRITEOFF:
+        return { price: 0, quantity: this.quantity() };
+      case TransactionType.SPLIT:
+        return {
+          price: 0,
+          quantity: 0,
+          ratioFrom: this.ratioFrom(),
+          ratioTo: this.ratioTo(),
+        };
+      case TransactionType.DIVIDEND:
+        return {
+          price: this.price(),
+          quantity: this.quantity(),
+          eligibleQuantity: this.quantity(),
+          ...(this.amount() > 0 ? { amount: this.amount() } : {}),
+        };
+      case TransactionType.RIGHTS_SELL:
+        return {
+          price: this.price(),
+          quantity: this.quantity(),
+          ...(this.amount() > 0 ? { amount: this.amount() } : {}),
+        };
+      default:
+        return { price: this.price(), quantity: this.quantity() };
+    }
+  }
+
   private async addTransaction(): Promise<void> {
     const stock = this.selectedStock();
-    if (
-      stock &&
-      this.date() &&
-      this.price() > 0 &&
-      this.quantity() > 0 &&
-      (!this.charges() || this.charges() > 0)
-    ) {
+    if (stock && this.isValidForType(this.selectedType())) {
       const dateFragments = this.date().split('/');
       const date = new Date(
         `${dateFragments[2]}/${dateFragments[1]}/${dateFragments[0]}`,
@@ -304,9 +509,8 @@ export class TransactionDrawerComponent implements AfterViewInit {
           id: uuid(),
           type: this.selectedType(),
           date: date.getTime(),
-          price: this.price(),
-          quantity: this.quantity(),
           charges: this.charges(),
+          ...this.buildTypeFields(this.selectedType()),
         };
 
         await this.storageService.addOrUpdate(stock, transaction);
@@ -330,13 +534,7 @@ export class TransactionDrawerComponent implements AfterViewInit {
   private async updateTransaction(): Promise<void> {
     const ctx = this.editContext();
 
-    if (
-      ctx &&
-      this.date() &&
-      this.price() > 0 &&
-      this.quantity() > 0 &&
-      (!this.charges() || this.charges() > 0)
-    ) {
+    if (ctx && this.isValidForType(ctx.transaction.type)) {
       const dateFragments = this.date().split('/');
       const date = new Date(
         `${dateFragments[2]}/${dateFragments[1]}/${dateFragments[0]}`,
@@ -350,9 +548,8 @@ export class TransactionDrawerComponent implements AfterViewInit {
           ctx.transaction.id,
           {
             date: date.getTime(),
-            price: this.price(),
-            quantity: this.quantity(),
             charges: this.charges(),
+            ...this.buildTypeFields(ctx.transaction.type),
           },
         );
 

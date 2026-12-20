@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
@@ -41,6 +41,7 @@ import { Stock } from '../../models/stock';
 import { WatchList, WatchListStock } from '../../models/watch-list';
 import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
 import { MarketService } from '../../services/core/market.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { PortfolioService } from '../../services/portfolio.service';
 import { WatchListService } from '../../services/watch-list.service';
 
@@ -121,6 +122,10 @@ export class WatchListPage implements AfterViewInit {
     [],
   );
   protected readonly holdingsByCode = signal<Map<string, Holding>>(new Map());
+  protected readonly holdingTwrrs = toSignal(
+    inject(DashboardService).getHoldingTwrrs$(),
+    { initialValue: new Map<string, number>() },
+  );
   public readonly filteredStocks = signal<
     (WatchListStock & { liveData?: Stock })[]
   >([]);

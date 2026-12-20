@@ -1,13 +1,249 @@
-<div class="flex h-full flex-col p-4">
+<div class="grid h-full grid-cols-1 content-start gap-4 p-4 xl:grid-cols-2">
   @if (kpi$ | async; as kpi) { @if (kpi.cards.length > 0) {
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+  <div
+    id="kpi-cards"
+    class="grid grid-cols-1 gap-4 md:grid-cols-5 xl:col-span-2"
+  >
     @for (card of kpi.cards; track card.id) {
     <div
       routerLink="{{ card.routeLink ? ('/' + card.routeLink) : null }}"
       [class.cursor-pointer]="card.routeLink"
-      class="rounded-md border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-700 dark:bg-gray-800"
+      [ngClass]="
+        card.id === 'portfolio'
+          ? 'md:col-span-3 md:row-span-2'
+          : 'md:col-span-2'
+      "
+      class="relative rounded-md border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-700 dark:bg-gray-800"
     >
+      @if (card.exchange) {
+      <span
+        class="absolute top-3 right-3 inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300"
+        >{{ card.exchange | uppercase }}</span
+      >
+      }
       <div class="w-full">
+        @if (card.id === 'portfolio' && card.sections?.length) {
+        <h3 class="mb-3 text-base font-normal text-gray-500 dark:text-gray-400">
+          {{ card.title | valueOrPlaceholder }}
+        </h3>
+        <div class="flex items-start justify-around gap-4 text-center">
+          <div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">
+              Current Value
+            </div>
+            <div
+              class="mt-1 text-lg leading-none font-bold text-gray-900 dark:text-white"
+            >
+              &#8377;{{ card.value | valueOrPlaceholder: '1.0-0' }}
+            </div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-500 dark:text-gray-400">Invested</div>
+            <div
+              class="mt-1 text-lg leading-none font-bold text-gray-900 dark:text-white"
+            >
+              &#8377;{{ card.investment | valueOrPlaceholder: '1.0-0' }}
+            </div>
+          </div>
+        </div>
+        <hr class="my-3 border-gray-200 dark:border-gray-700" />
+        <div
+          class="grid grid-cols-2 divide-x divide-gray-200 dark:divide-gray-700"
+        >
+          @if (getSection(card, 'Day'); as day) {
+          <div class="pr-4">
+            <div
+              class="text-sm text-gray-500 max-sm:text-center dark:text-gray-400"
+            >
+              {{ day.label }} P&amp;L
+            </div>
+            <div
+              class="mt-1 flex w-full flex-wrap items-center gap-2 max-sm:justify-center"
+            >
+              <span
+                class="text-lg leading-none font-bold text-gray-900 dark:text-white"
+                [ngClass]="directionTextClass(day.change?.direction)"
+                >&#8377;{{ day.change?.value | valueOrPlaceholder }}</span
+              >
+              <span
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                [ngClass]="chipClass(day)"
+                >{{ day.change?.direction === Direction.UP ? '▲' : '▼' }} {{
+                day.change?.percentage | valueOrPlaceholder }}%</span
+              >
+            </div>
+            @if (day.advance || day.decline) {
+            <div
+              class="mt-2 h-1 w-full rounded-full bg-red-600 dark:bg-red-500"
+            >
+              <div
+                class="h-1 rounded-l bg-green-500 dark:bg-green-400"
+                [class.rounded-r]="!day.decline?.percentage"
+                [style.width]="(day.advance?.percentage ?? 0) + '%'"
+              ></div>
+            </div>
+            <div
+              class="mt-1 flex w-full justify-between text-xs text-gray-500 dark:text-gray-400"
+            >
+              <span class="text-green-600 dark:text-green-300"
+                >▲ {{ day.advance?.value | valueOrPlaceholder: '1.0-0' }} ({{
+                day.advance?.percentage | valueOrPlaceholder }}%)</span
+              >
+              <span class="text-right text-red-600 dark:text-red-500"
+                >▼ {{ day.decline?.value | valueOrPlaceholder: '1.0-0' }} ({{
+                day.decline?.percentage | valueOrPlaceholder }}%)</span
+              >
+            </div>
+            }
+          </div>
+          } @if (getSection(card, 'Total'); as total) {
+          <div class="pl-4">
+            <div
+              class="text-sm text-gray-500 max-sm:text-center dark:text-gray-400"
+            >
+              {{ total.label }} P&amp;L
+            </div>
+            <div
+              class="mt-1 flex w-full flex-wrap items-center gap-2 max-sm:justify-center"
+            >
+              <span
+                class="text-lg leading-none font-bold text-gray-900 dark:text-white"
+                [ngClass]="directionTextClass(total.change?.direction)"
+                >&#8377;{{ total.change?.value | valueOrPlaceholder }}</span
+              >
+              <span
+                class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                [ngClass]="chipClass(total)"
+                >{{ total.change?.direction === Direction.UP ? '▲' : '▼' }} {{
+                total.change?.percentage | valueOrPlaceholder }}%</span
+              >
+            </div>
+            @if (total.advance || total.decline) {
+            <div
+              class="mt-2 h-1 w-full rounded-full bg-red-600 dark:bg-red-500"
+            >
+              <div
+                class="h-1 rounded-l bg-green-500 dark:bg-green-400"
+                [class.rounded-r]="!total.decline?.percentage"
+                [style.width]="(total.advance?.percentage ?? 0) + '%'"
+              ></div>
+            </div>
+            <div
+              class="mt-1 flex w-full justify-between text-xs text-gray-500 dark:text-gray-400"
+            >
+              <span class="text-green-600 dark:text-green-300"
+                >▲ {{ total.advance?.value | valueOrPlaceholder: '1.0-0' }} ({{
+                total.advance?.percentage | valueOrPlaceholder }}%)</span
+              >
+              <span class="text-right text-red-600 dark:text-red-500"
+                >▼ {{ total.decline?.value | valueOrPlaceholder: '1.0-0' }} ({{
+                total.decline?.percentage | valueOrPlaceholder }}%)</span
+              >
+            </div>
+            }
+          </div>
+          }
+        </div>
+        <hr class="my-3 border-gray-200 dark:border-gray-700" />
+        <div class="flex items-start justify-around gap-4 text-center">
+          <div>
+            <button
+              type="button"
+              (click)="openMetricSheet('xirr'); $event.stopPropagation()"
+              class="cursor-help text-sm text-gray-500 underline decoration-dotted underline-offset-4 dark:text-gray-400"
+            >
+              XIRR
+            </button>
+            <div
+              class="mt-1 text-lg leading-none font-bold"
+              [ngClass]="getSection(card, 'XIRR')?.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : getSection(card, 'XIRR') ? 'text-red-600 dark:text-red-500' : 'text-gray-900 dark:text-white'"
+            >
+              @if (getSection(card, 'XIRR'); as xirrSection) { {{
+              xirrSection.change?.percentage | valueOrPlaceholder }}% } @else {
+              {{ undefined | valueOrPlaceholder }} }
+            </div>
+          </div>
+          <div>
+            <button
+              type="button"
+              (click)="openMetricSheet('twrr'); $event.stopPropagation()"
+              class="cursor-help text-sm text-gray-500 underline decoration-dotted underline-offset-4 dark:text-gray-400"
+            >
+              TWRR (5Y)
+            </button>
+            <div
+              class="mt-1 text-lg leading-none font-bold"
+              [ngClass]="getSection(card, 'TWRR (5Y)')?.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : getSection(card, 'TWRR (5Y)') ? 'text-red-600 dark:text-red-500' : 'text-gray-900 dark:text-white'"
+            >
+              @if (getSection(card, 'TWRR (5Y)'); as twrrSection) { {{
+              twrrSection.change?.percentage | valueOrPlaceholder }}% } @else {
+              {{ undefined | valueOrPlaceholder }} }
+            </div>
+          </div>
+        </div>
+        } @else if (card.sections?.length) {
+        <h3 class="mb-2 text-base font-normal text-gray-500 dark:text-gray-400">
+          {{ card.title | valueOrPlaceholder }}
+        </h3>
+        <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          @for (section of card.sections; track section.label) {
+          <div
+            class="min-w-0 py-2"
+            [routerLink]="section.routeLink ? ['/' + section.routeLink] : null"
+            [class.cursor-pointer]="section.routeLink"
+          >
+            <div class="flex items-baseline justify-between">
+              <span class="text-sm text-gray-500 dark:text-gray-400"
+                >{{ section.label }}</span
+              >
+              <span
+                class="text-lg leading-none font-bold text-gray-900 dark:text-white"
+                >{{ section.value | valueOrPlaceholder }}</span
+              >
+            </div>
+            <p
+              class="flex items-center text-base font-normal"
+              [ngClass]="section.change?.direction === Direction.UP ? 'text-green-500 dark:text-green-400' : 'text-red-600 dark:text-red-500'"
+            >
+              <span class="mr-1.5 flex items-center text-sm">
+                {{ section.change?.direction === Direction.UP ? '&#x25B2;' :
+                '&#x25BC;' }} {{ $safeNavigationMigration(section.change?.value)
+                | valueOrPlaceholder }} ({{
+                $safeNavigationMigration(section.change?.percentage) |
+                valueOrPlaceholder }}%)
+              </span>
+            </p>
+            @if (section.advance || section.decline) {
+            <div
+              class="mt-2 h-1 w-full rounded-full bg-red-600 dark:bg-red-500"
+            >
+              <div
+                class="h-1 rounded-l bg-green-500 dark:bg-green-400"
+                [class.rounded-r]="!section.decline?.percentage"
+                [style.width]="(section.advance?.percentage ?? 0) + '%'"
+              ></div>
+            </div>
+            <div
+              class="mt-1 flex w-full justify-between text-xs text-gray-500 dark:text-gray-400"
+            >
+              <span
+                >{{ $safeNavigationMigration(section.advance?.value) |
+                valueOrPlaceholder: '1.0-0' }} ({{
+                $safeNavigationMigration(section.advance?.percentage) |
+                valueOrPlaceholder }}%)</span
+              >
+              <span class="text-right"
+                >{{ $safeNavigationMigration(section.decline?.value) |
+                valueOrPlaceholder: '1.0-0' }} ({{
+                $safeNavigationMigration(section.decline?.percentage) |
+                valueOrPlaceholder }}%)</span
+              >
+            </div>
+            }
+          </div>
+          }
+        </div>
+        } @else {
         <h3 class="mb-2 text-base font-normal text-gray-500 dark:text-gray-400">
           {{ card.title | valueOrPlaceholder }} @if (card.subtitle) {
           <span class="text-xs">({{ card.subtitle }})</span>
@@ -41,19 +277,20 @@
         <div
           class="mt-1 flex w-full justify-between text-xs text-gray-500 dark:text-gray-400"
         >
-          <span
+          <span class="text-green-600 dark:text-green-300"
             >{{ $safeNavigationMigration(card.advance?.value) |
             valueOrPlaceholder: '1.0-0' }} ({{
             $safeNavigationMigration(card.advance?.percentage) |
             valueOrPlaceholder }}%)</span
           >
-          <span
+          <span class="text-right text-red-600 dark:text-red-500"
             >{{ $safeNavigationMigration(card.decline?.value) |
             valueOrPlaceholder: '1.0-0' }} ({{
             $safeNavigationMigration(card.decline?.percentage) |
             valueOrPlaceholder }}%)</span
           >
         </div>
+        }
       </div>
     </div>
     }
@@ -472,7 +709,7 @@
   } } @if (hasPortfolio) {
   <!-- Portfolio Composition Chart Section -->
   <div
-    class="relative w-full rounded-md border border-gray-200 bg-white py-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+    class="relative w-full rounded-md border border-gray-200 bg-white py-4 shadow-sm xl:col-span-2 dark:border-gray-700 dark:bg-gray-800"
   >
     <div class="flex flex-1 flex-col justify-between px-4 pb-4 md:flex-row">
       <h3 class="text-base font-normal text-gray-500 dark:text-gray-400">
@@ -513,56 +750,221 @@
       </div>
     </div>
 
-    <div class="h-80">
-      <canvas
-        baseChart
-        [type]="ChartType.DOUGHNUT"
-        [data]="portfolioCompositionChartData"
-        [options]="portfolioCompositionChartOptions"
-        [hidden]="isPortfolioCompositionChartLoading || isPortfolioCompositionChartNoData"
-      ></canvas>
-      @if (isPortfolioCompositionChartLoading) {
-      <div class="flex h-full flex-1 items-center justify-center" role="status">
-        <svg
-          aria-hidden="true"
-          class="h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
-          viewBox="0 0 100 101"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-            fill="currentColor"
-          />
-          <path
-            d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-            fill="currentFill"
-          />
-        </svg>
-        <span class="sr-only">Loading...</span>
-      </div>
-      } @if (isPortfolioCompositionChartNoData) {
-      <div
-        class="flex h-full flex-col items-center justify-center text-gray-500 dark:text-gray-400"
-        role="status"
+    @if (!isPortfolioCompositionChartLoading &&
+    !isPortfolioCompositionChartNoData && compositionChipLabel()) {
+    <div class="px-4 pb-3 text-center sm:text-left">
+      <span
+        class="bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
+        >{{ compositionChipLabel() }}</span
       >
-        <svg
-          class="mx-auto mb-4 h-12 w-12"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 20 20"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M10 11V6m0 8h.01M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-          />
-        </svg>
+    </div>
+    }
 
-        <span>No Data</span>
+    <div class="flex flex-col gap-4 px-4 pb-4 md:flex-row md:items-center">
+      <div class="h-80 md:w-80 md:shrink-0">
+        <canvas
+          baseChart
+          [type]="ChartType.DOUGHNUT"
+          [data]="portfolioCompositionChartData"
+          [options]="portfolioCompositionChartOptions"
+          [plugins]="doughnutPlugins"
+          [hidden]="isPortfolioCompositionChartLoading || isPortfolioCompositionChartNoData"
+        ></canvas>
+        @if (isPortfolioCompositionChartLoading) {
+        <div
+          class="flex h-full flex-1 items-center justify-center"
+          role="status"
+        >
+          <svg
+            aria-hidden="true"
+            class="h-8 w-8 animate-spin fill-blue-600 text-gray-200 dark:text-gray-600"
+            viewBox="0 0 100 101"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
+              fill="currentColor"
+            />
+            <path
+              d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
+              fill="currentFill"
+            />
+          </svg>
+          <span class="sr-only">Loading...</span>
+        </div>
+        } @if (isPortfolioCompositionChartNoData) {
+        <div
+          class="flex h-full flex-col items-center justify-center text-gray-500 dark:text-gray-400"
+          role="status"
+        >
+          <svg
+            class="mx-auto mb-4 h-12 w-12"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 20 20"
+          >
+            <path
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M10 11V6m0 8h.01M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+            />
+          </svg>
+
+          <span>No Data</span>
+        </div>
+        }
+      </div>
+      @if (!isPortfolioCompositionChartLoading &&
+      !isPortfolioCompositionChartNoData) {
+      <div class="min-w-0 flex-1 space-y-2 pb-4">
+        @for (entry of compositionListEntries(); track entry.label; let i =
+        $index) {
+        <div
+          class="flex overflow-hidden rounded-md border"
+          [ngClass]="
+          highlightedSliceIndex() === i ? 'border-primary-500 bg-gray-50 dark:border-primary-500 dark:bg-gray-700' : 'border-gray-200 dark:border-gray-700'
+        "
+          (mouseenter)="highlightSlice(i)"
+          (mouseleave)="highlightSlice(undefined)"
+        >
+          <div class="flex items-center px-2">
+            <span
+              class="h-2.5 w-2.5 shrink-0 rounded-full"
+              [style.background]="entry.color"
+            ></span>
+          </div>
+          <div class="min-w-0 flex-1 py-1.5 pr-3">
+            <div class="flex items-baseline justify-between gap-2">
+              <div class="flex min-w-0 items-baseline gap-1.5">
+                <span
+                  class="truncate font-medium text-gray-900 dark:text-white"
+                  [title]="entry.label"
+                  >{{ entry.label }}</span
+                >
+                @if (entry.secondary) {
+                <span
+                  class="shrink-0 truncate text-xs text-gray-500 dark:text-gray-400"
+                  >{{ entry.secondary }}</span
+                >
+                }
+              </div>
+              <span class="shrink-0 font-medium text-gray-900 dark:text-white"
+                >₹{{ entry.valueInr | valueOrPlaceholder }}</span
+              >
+            </div>
+            <div class="mt-1 flex w-full items-center justify-between gap-2">
+              <div
+                class="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-gray-200"
+                [ngClass]="
+                  highlightedSliceIndex() === i
+                    ? 'dark:bg-gray-600'
+                    : 'dark:bg-gray-700'
+                "
+              >
+                <div
+                  class="h-full rounded-full"
+                  [style.width.%]="entry.value"
+                  [style.background]="entry.color"
+                ></div>
+              </div>
+              <span
+                class="w-12 shrink-0 text-right text-xs text-gray-900 dark:text-white"
+                >{{ entry.value | valueOrPlaceholder }}%</span
+              >
+            </div>
+          </div>
+        </div>
+        } @if (compositionOthersEntries().length > 0) {
+        <div
+          class="overflow-hidden rounded-md border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-700"
+        >
+          <button
+            type="button"
+            (click)="toggleCompositionOthers()"
+            [attr.aria-expanded]="showCompositionOthers()"
+            class="flex w-full items-center justify-between bg-gray-100 px-3 py-2 text-left dark:bg-gray-800"
+          >
+            <span class="flex items-center gap-2">
+              <span
+                class="font-medium whitespace-nowrap text-gray-900 dark:text-white"
+                >Others ({{ compositionOthersEntries().length }})</span
+              >
+            </span>
+            <span class="flex items-center gap-2">
+              <span class="shrink-0 text-sm whitespace-nowrap">
+                <span class="text-gray-500 dark:text-gray-400"
+                  >₹{{ othersValueInrTotal() | valueOrPlaceholder }} ·</span
+                >
+                <span class="text-gray-900 dark:text-white"
+                  >{{ othersTotal() | valueOrPlaceholder }}%</span
+                >
+              </span>
+              <svg
+                class="h-4 w-4 transition-transform"
+                [class.rotate-180]="showCompositionOthers()"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="m19 9-7 7-7-7"
+                />
+              </svg>
+            </span>
+          </button>
+          @if (showCompositionOthers()) {
+          <div
+            class="max-h-[256px] divide-y divide-gray-200 overflow-y-auto border-t border-gray-200 dark:divide-gray-600 dark:border-gray-600"
+          >
+            @for (entry of compositionOthersEntries(); track entry.label) {
+            <div class="px-3 py-1.5">
+              <div class="flex items-baseline justify-between gap-2">
+                <div class="flex min-w-0 items-baseline gap-1.5">
+                  <span
+                    class="truncate font-semibold text-gray-900 dark:text-white"
+                    [title]="entry.label"
+                    >{{ entry.label }}</span
+                  >
+                  @if (entry.secondary) {
+                  <span
+                    class="shrink-0 truncate text-xs text-gray-500 dark:text-gray-400"
+                    >{{ entry.secondary }}</span
+                  >
+                  }
+                </div>
+                <span class="shrink-0 font-normal text-gray-900 dark:text-white"
+                  >₹{{ entry.valueInr | valueOrPlaceholder }}</span
+                >
+              </div>
+              <div class="mt-1 flex w-full items-center justify-between gap-2">
+                <div
+                  class="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-gray-300 dark:bg-gray-800"
+                >
+                  <div
+                    class="h-full rounded-full bg-gray-400"
+                    [style.width.%]="entry.value"
+                  ></div>
+                </div>
+                <span
+                  class="w-12 shrink-0 text-right text-xs text-gray-900 dark:text-white"
+                  >{{ entry.value | valueOrPlaceholder }}%</span
+                >
+              </div>
+            </div>
+            }
+          </div>
+          }
+        </div>
+        }
       </div>
       }
     </div>
@@ -588,4 +990,9 @@
     <span class="sr-only">Loading...</span>
   </div>
   }
+
+  <app-metric-info-sheet
+    [metric]="metricSheet()"
+    (closed)="closeMetricSheet()"
+  />
 </div>

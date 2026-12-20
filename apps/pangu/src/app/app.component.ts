@@ -36,6 +36,7 @@ import { TransactionDrawerComponent } from './components/transaction-drawer/tran
 import { Constants } from './constants';
 import { Flowbite } from './decorators/flowbite.decorator';
 import { MarketStatus, Status } from './models/market';
+import { CorporateActionService } from './services/core/corporate-action.service';
 import { MarketService } from './services/core/market.service';
 import { SettingsService } from './services/core/settings.service';
 import { WatchListService } from './services/watch-list.service';
@@ -64,6 +65,8 @@ export class AppComponent implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
   private readonly marketService = inject(MarketService);
+  // Instantiated here so corporate-action sync starts with the app.
+  private readonly corporateActionService = inject(CorporateActionService);
   private readonly settingsService = inject(SettingsService);
   private readonly watchListService = inject(WatchListService);
   private readonly logger = inject(LOGGER);
@@ -250,6 +253,7 @@ export class AppComponent implements OnInit {
     this.refreshing = true;
 
     this.marketService.refresh();
+    void this.corporateActionService.refreshNow();
   }
 
   public toggleMobileSearch(): void {

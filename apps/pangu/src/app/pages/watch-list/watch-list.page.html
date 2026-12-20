@@ -589,7 +589,11 @@
                   @if
                   (holdingFor($safeNavigationMigration(stock?.vendorCode?.etm?.primary));
                   as holding) {
-                  <app-portfolio-popover class="shrink-0" [holding]="holding" />
+                  <app-portfolio-popover
+                    class="shrink-0"
+                    [holding]="holding"
+                    [twrr]="holdingTwrrs().get(holding.vendorCode.etm.primary)"
+                  />
                   }
                 </div>
                 <div class="text-xs text-gray-500 uppercase dark:text-gray-400">

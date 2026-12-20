@@ -13,6 +13,7 @@ import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
 
 import { provideRouter } from '@angular/router';
 import { LOGGER } from '@nidhi/shared-logger';
+import { MetricInfoSheetComponent } from '../../components/metric-info-sheet/metric-info-sheet.component';
 import {
   ChartData,
   Period,
@@ -25,7 +26,7 @@ import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
 import { MarketService } from '../../services/core/market.service';
 import { SettingsService } from '../../services/core/settings.service';
 import { DashboardService } from '../../services/dashboard.service';
-import { DashboardPage } from './dashboard.page';
+import { centerTextPlugin, DashboardPage } from './dashboard.page';
 
 jest.mock('lightweight-charts', () => {
   const mArea = {
@@ -45,6 +46,7 @@ jest.mock('lightweight-charts', () => {
     createChart: jest.fn().mockReturnValue(mChart),
     AreaSeries: 'Area',
     LineSeries: 'Line',
+    LineStyle: { Solid: 0, Dotted: 1, Dashed: 2 },
     LineType: { Curved: 'curved' },
   };
 });
@@ -59,6 +61,7 @@ class MockBaseChartDirective {
   @Input() type?: string;
   @Input() data?: unknown;
   @Input() options?: unknown;
+  @Input() plugins?: unknown;
   update = jest.fn();
 }
 
@@ -185,6 +188,7 @@ describe('DashboardPage', () => {
           MockRouterLink,
           ValueOrPlaceholderPipe,
           MockBaseChartDirective,
+          MetricInfoSheetComponent,
         ],
       },
     });
@@ -233,10 +237,8 @@ describe('DashboardPage', () => {
       kpiSubject.next({ cards: createKpiCards() });
       fixture.detectChanges();
 
-      const cards = fixture.debugElement.queryAll(By.css('.grid > div'));
-      expect(cards.length).toBe(2);
-
       const titleEls = fixture.debugElement.queryAll(By.css('h3'));
+      expect(titleEls.length).toBeGreaterThanOrEqual(2);
       expect(titleEls[0].nativeElement.textContent).toContain('Portfolio');
       expect(titleEls[1].nativeElement.textContent).toContain('Nifty 50');
     });
@@ -261,7 +263,7 @@ describe('DashboardPage', () => {
       kpiSubject.next({ cards: [] });
       fixture.detectChanges();
 
-      const cards = fixture.debugElement.queryAll(By.css('.grid > div'));
+      const cards = fixture.debugElement.queryAll(By.css('#kpi-cards > div'));
       expect(cards.length).toBe(0);
     });
 
@@ -310,7 +312,16 @@ describe('DashboardPage', () => {
       component['initPortfolioPerformanceChart'](mockPerformanceData);
 
       const addSeries = getMw().createChart().addSeries;
-      expect(addSeries).toHaveBeenCalledTimes(3);
+      expect(addSeries).toHaveBeenCalledTimes(4);
+      expect(addSeries).toHaveBeenCalledWith(
+        'Line',
+        expect.objectContaining({
+          color: '#9ca3af',
+          lineStyle: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        }),
+      );
       expect(addSeries).toHaveBeenCalledWith(
         'Line',
         expect.objectContaining({
@@ -512,6 +523,19 @@ describe('DashboardPage', () => {
       expect(getMw().createChart().applyOptions).toHaveBeenCalled();
     });
 
+    it('should refresh composition colours on theme change', () => {
+      renderedFixture();
+      const spy = jest
+        .spyOn(component as never, 'updatePortfolioCompositionChart' as never)
+        .mockImplementation(() => undefined);
+      settingsSubject.next({
+        ...defaultSettings,
+        theme: 'light' as never,
+      });
+      expect(spy).toHaveBeenCalled();
+      settingsSubject.next({ ...defaultSettings });
+    });
+
     it('should render all period buttons in the DOM', () => {
       renderedFixture();
       const periodLabels = ['1W', '1M', '3M', '6M', '1Y', '5Y'];
@@ -576,6 +600,471 @@ describe('DashboardPage', () => {
     });
   });
 
+  describe('metric info sheet', () => {
+    it('opens and closes the XIRR sheet', () => {
+      component.openMetricSheet('xirr');
+      expect(component.metricSheet()).toBe('xirr');
+      component.closeMetricSheet();
+      expect(component.metricSheet()).toBeUndefined();
+    });
+
+    it('closeMetricSheet clears the sheet', () => {
+      component.openMetricSheet('xirr');
+      component.closeMetricSheet();
+      expect(component.metricSheet()).toBeUndefined();
+    });
+
+    it('opens the TWRR sheet', () => {
+      component.openMetricSheet('twrr');
+      expect(component.metricSheet()).toBe('twrr');
+    });
+
+    it('getSection finds sections by label', () => {
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      const card = {
+        id: 'portfolio',
+        title: 'Portfolio',
+        sections: [{ label: 'Day' }, { label: 'XIRR' }],
+      } as never;
+      expect(component.getSection(card, 'Day')?.label).toBe('Day');
+      expect(component.getSection(card, 'Missing')).toBeUndefined();
+    });
+
+    it('chipClass colours by direction', () => {
+      expect(
+        component.chipClass({
+          label: 'Day',
+          change: { direction: Direction.UP, percentage: 1, value: 10 },
+        } as never),
+      ).toContain('bg-green-100');
+      expect(
+        component.chipClass({
+          label: 'Day',
+          change: { direction: Direction.DOWN, percentage: -1, value: -10 },
+        } as never),
+      ).toContain('bg-red-100');
+      expect(component.chipClass({ label: 'Day' } as never)).toContain(
+        'bg-gray-100',
+      );
+    });
+  });
+
+  describe('composition centre text plugin', () => {
+    const fakeChart = (activeIndex?: number, withOpts = true) => {
+      const ctx = {
+        save: jest.fn(),
+        restore: jest.fn(),
+        fillText: jest.fn(),
+        measureText: jest.fn((text: string) => ({ width: text.length * 6 })),
+        textAlign: '',
+        textBaseline: '',
+        fillStyle: '',
+        font: '',
+      };
+      const chart = {
+        ctx,
+        chartArea: { left: 0, right: 200, top: 0, bottom: 200 },
+        config: {
+          options: {
+            plugins: withOpts
+              ? {
+                  centerText: {
+                    entries: [{ label: 'Stock A', value: 60, valueInr: 6000 }],
+                    totalCount: 12,
+                    totalValueInr: 10000,
+                    countLabel: 'stocks',
+                    textColor: '#111827',
+                    subColor: '#9ca3af',
+                    primaryColor: '#4338ca',
+                  },
+                }
+              : {},
+          },
+        },
+        getActiveElements: () =>
+          activeIndex === undefined ? [] : [{ index: activeIndex }],
+      };
+      return { chart, ctx };
+    };
+
+    it('draws totals when nothing is selected', () => {
+      const { chart, ctx } = fakeChart();
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      const texts = ctx.fillText.mock.calls.map((c) => c[0]);
+      expect(texts).toContain('12 stocks');
+      expect(texts).toContain('₹10,000');
+      expect(texts).toContain('100%');
+    });
+
+    it('emphasizes the rupee value and colors the percentage with the primary color', () => {
+      const { chart, ctx } = fakeChart();
+      const drawn: { text: string; color: string; font: string }[] = [];
+      ctx.fillText.mockImplementation((text: string) => {
+        drawn.push({ text, color: ctx.fillStyle, font: ctx.font });
+      });
+
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+
+      expect(drawn).toEqual([
+        {
+          text: '12 stocks',
+          color: '#9ca3af',
+          font: '400 11px Inter, sans-serif',
+        },
+        {
+          text: '₹10,000',
+          color: '#111827',
+          font: '700 15px Inter, sans-serif',
+        },
+        {
+          text: '100%',
+          color: '#4338ca',
+          font: '500 11px Inter, sans-serif',
+        },
+      ]);
+    });
+
+    it('draws the selected slice instead of totals', () => {
+      const { chart, ctx } = fakeChart(0);
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      const texts = ctx.fillText.mock.calls.map((c) => c[0]);
+      expect(texts).toContain('Stock A');
+      expect(texts).toContain('₹6,000');
+      expect(texts).toContain('60.0%');
+    });
+
+    it('does nothing with empty entries or missing chart area', () => {
+      const empty = fakeChart();
+      (empty.chart.config.options.plugins as never).centerText.entries = [];
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        empty.chart as never,
+        {} as never,
+        {} as never,
+      );
+      expect(empty.ctx.fillText).not.toHaveBeenCalled();
+
+      const noArea = fakeChart();
+      (noArea.chart as { chartArea: unknown }).chartArea = undefined;
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        noArea.chart as never,
+        {} as never,
+        {} as never,
+      );
+      expect(noArea.ctx.fillText).not.toHaveBeenCalled();
+    });
+
+    it('truncates long selected labels to fit the available inner-circle width', () => {
+      const { chart, ctx } = fakeChart(0);
+      (
+        chart.config.options.plugins as {
+          centerText: { entries: { label: string }[] };
+        }
+      ).centerText.entries[0].label = 'A Very Long Company Name Ltd';
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      const texts = ctx.fillText.mock.calls.map((c) => c[0]);
+      expect(texts[0]).toBe('A Very Long Com…');
+    });
+
+    it('uses the available inner-circle width instead of a fixed name limit', () => {
+      const { chart, ctx } = fakeChart(0);
+      chart.chartArea = { left: 0, right: 400, top: 0, bottom: 400 };
+      (
+        chart.config.options.plugins as {
+          centerText: { entries: { label: string }[] };
+        }
+      ).centerText.entries[0].label = 'A Very Long Company Name Ltd';
+
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+
+      expect(ctx.fillText.mock.calls[0][0]).toBe(
+        'A Very Long Company Name Ltd',
+      );
+    });
+
+    it('does nothing when chart has no options at all', () => {
+      const { chart, ctx } = fakeChart();
+      (chart as { config: unknown }).config = {};
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      expect(ctx.fillText).not.toHaveBeenCalled();
+    });
+
+    it('prefers live $centerText data over stale config options', () => {
+      const { chart, ctx } = fakeChart(0);
+      (chart as unknown as { $centerText: unknown }).$centerText = {
+        entries: [{ label: 'Finance', value: 50, valueInr: 5000 }],
+        totalCount: 6,
+        totalValueInr: 10000,
+        countLabel: 'sectors',
+        textColor: '#111827',
+        subColor: '#9ca3af',
+        primaryColor: '#4338ca',
+      };
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      const texts = ctx.fillText.mock.calls.map((c) => c[0]);
+      expect(texts).toContain('Finance');
+      expect(texts).not.toContain('Stock A');
+    });
+
+    it('does nothing with empty live centre entries', () => {
+      const { chart, ctx } = fakeChart(0);
+      (chart as unknown as { $centerText: unknown }).$centerText = {
+        entries: [],
+        totalCount: 0,
+        totalValueInr: 0,
+        countLabel: 'stocks',
+        textColor: '#111827',
+        subColor: '#9ca3af',
+        primaryColor: '#4338ca',
+      };
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      expect(ctx.fillText).not.toHaveBeenCalled();
+    });
+
+    it('does nothing without centre options', () => {
+      const { chart, ctx } = fakeChart(undefined, false);
+      (centerTextPlugin.afterDraw as (...a: never[]) => void)(
+        chart as never,
+        {} as never,
+        {} as never,
+      );
+      expect(ctx.fillText).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('composition chip and highlight', () => {
+    it('labels the chip per tab', () => {
+      expect(component.compositionChipLabel()).toContain('holdings');
+      component.setCompositionTab('sectors');
+      expect(component.compositionChipLabel()).toContain('sectors');
+      component.setCompositionTab('marketCap');
+      expect(component.compositionChipLabel()).toContain('Large Cap');
+    });
+
+    it('sector chip counts only stocks in the top 5 sectors', () => {
+      (component as any).compositionEntriesByTab.sectors = [
+        {
+          label: 'S1',
+          value: 20,
+          valueInr: 200,
+          secondary: '3 stocks',
+          count: 3,
+          color: '#111111',
+        },
+        {
+          label: 'S2',
+          value: 10,
+          valueInr: 100,
+          secondary: '2 stocks',
+          count: 2,
+          color: '#222222',
+        },
+        {
+          label: 'Others',
+          value: 70,
+          valueInr: 700,
+          secondary: '99 stocks',
+          count: 99,
+          color: '#9ca3af',
+        },
+      ];
+      (component as any).compositionOthers = {
+        stocks: [],
+        sectors: [
+          {
+            label: 'S9',
+            value: 70,
+            valueInr: 700,
+            secondary: '99 stocks',
+            count: 99,
+          },
+        ],
+        marketCap: [],
+      };
+      component.setCompositionTab('sectors');
+      expect(component.compositionChipLabel()).toBe(
+        'Top 5 sectors = 30% (5 stocks)',
+      );
+    });
+
+    it('directionTextClass colours up, down and unknown directions', () => {
+      expect(component.directionTextClass(Direction.UP)).toContain('green');
+      expect(component.directionTextClass(Direction.DOWN)).toContain('red');
+      expect(component.directionTextClass(undefined)).toBe('');
+    });
+
+    it('others totals sum member entries for the active tab', () => {
+      (component as any).compositionOthers = {
+        stocks: [
+          { label: 'A', value: 3, valueInr: 300, secondary: '', count: 1 },
+          { label: 'B', value: 4, valueInr: 400, secondary: '', count: 1 },
+        ],
+        sectors: [],
+        marketCap: [],
+      };
+      component.setCompositionTab('stocks');
+      expect(component.othersValueInrTotal()).toBe(700);
+      expect(component.othersTotal()).toBe(7);
+    });
+
+    it('chart onHover highlights slices except Others', () => {
+      (component as any).compositionEntriesByTab.stocks = [
+        {
+          label: 'Stock A',
+          value: 60,
+          valueInr: 6000,
+          secondary: '',
+          count: 1,
+          color: '#111111',
+        },
+        {
+          label: 'Others',
+          value: 40,
+          valueInr: 4000,
+          secondary: '2 stocks',
+          count: 2,
+          color: '#9ca3af',
+        },
+      ];
+      component.setCompositionTab('stocks');
+      const onHover = (component as any).portfolioCompositionChartOptions
+        .onHover as (event: unknown, elements: { index: number }[]) => void;
+      onHover(null, [{ index: 0 }]);
+      expect(component.highlightedSliceIndex()).toBe(0);
+      onHover(null, [{ index: 1 }]);
+      expect(component.highlightedSliceIndex()).toBeUndefined();
+      onHover(null, []);
+      expect(component.highlightedSliceIndex()).toBeUndefined();
+    });
+
+    it('composition chip is empty without entries', () => {
+      (component as any).compositionEntriesByTab.stocks = [];
+      component.setCompositionTab('stocks');
+      expect(component.compositionChipLabel()).toBe('');
+    });
+
+    it('highlightSlice drives the live chart when present', () => {
+      const setActiveElements = jest.fn();
+      const chartUpdate = jest.fn();
+      (component as any).portfolioCompositionChart = () => ({
+        chart: { setActiveElements, update: chartUpdate },
+        update: chartUpdate,
+      });
+      component.highlightSlice(1);
+      expect(setActiveElements).toHaveBeenCalledWith([
+        { datasetIndex: 0, index: 1 },
+      ]);
+      expect(chartUpdate).toHaveBeenCalled();
+      component.highlightSlice(undefined);
+      expect(setActiveElements).toHaveBeenCalledWith([]);
+    });
+
+    it('highlightSlice updates the signal and tolerates a missing chart', () => {
+      component.highlightSlice(2);
+      expect(component.highlightedSliceIndex()).toBe(2);
+      component.highlightSlice(undefined);
+      expect(component.highlightedSliceIndex()).toBeUndefined();
+    });
+
+    it('contrasts the composition percentage track against a highlighted dark row', () => {
+      renderedFixture();
+      const track = fixture.debugElement.query(By.css('.w-32'));
+      expect(track.nativeElement.classList).toContain('dark:bg-gray-700');
+
+      component.highlightSlice(0);
+      fixture.detectChanges();
+
+      expect(track.nativeElement.classList).toContain('dark:bg-gray-600');
+    });
+  });
+
+  describe('zero baseline and resize helpers', () => {
+    it('draws the dotted zero line from sensex when only sensex data exists', () => {
+      kpiSubject.next({ cards: createKpiCards() });
+      fixture.detectChanges();
+      component['initPortfolioPerformanceChart']({
+        portfolio: [],
+        nifty: [],
+        sensex: mockChartData,
+      });
+      const zeroSeries = component['zeroLineSeries'] as unknown as {
+        setData: jest.Mock;
+      };
+      expect(zeroSeries.setData).toHaveBeenCalledWith([
+        { time: '2024-01-01', value: 0 },
+        { time: '2024-01-02', value: 0 },
+      ]);
+    });
+
+    it('composition entries return the active tab entries', () => {
+      (component as any).compositionEntriesByTab.stocks = [
+        {
+          label: 'Only Label',
+          value: 0,
+          valueInr: 0,
+          secondary: '',
+          count: 1,
+          color: '#9ca3af',
+        },
+      ];
+      component.setCompositionTab('stocks');
+      expect(component.compositionListEntries()).toEqual([
+        {
+          label: 'Only Label',
+          value: 0,
+          valueInr: 0,
+          secondary: '',
+          count: 1,
+          color: '#9ca3af',
+        },
+      ]);
+    });
+
+    it('ignores empty period values', () => {
+      component.setTotalReturnChartPeriod(undefined as never);
+      expect(component.activeTotalReturnChartPeriod()).toBeTruthy();
+    });
+
+    it('coalesces duplicate scheduled resizes', fakeAsync(() => {
+      (component as any).scheduleChartResize();
+      (component as any).scheduleChartResize();
+      tick(100);
+      expect((component as any).chartResizeFrame).toBeUndefined();
+    }));
+  });
+
   describe('Portfolio Composition Chart', () => {
     it('should set composition chart data from service', () => {
       expect(component.isPortfolioCompositionChartLoading).toBe(false);
@@ -634,6 +1123,48 @@ describe('DashboardPage', () => {
       expect(component.portfolioCompositionChartData.datasets[0].data).toEqual([
         70, 30,
       ]);
+    });
+
+    it('should list composition entries with fixed colours', () => {
+      settingsSubject.next({
+        ...defaultSettings,
+        colorScheme: ColorScheme.LIGHT,
+      });
+      const entries = component.compositionListEntries();
+      expect(entries.map((e) => e.label)).toEqual(['Stock A', 'Stock B']);
+      expect(entries[0].color).toBe('#2563eb');
+      expect(component.compositionOthersEntries()).toEqual([]);
+    });
+
+    it('should toggle the Others members list', () => {
+      dashboardServiceSpy.getPortfolioComposition.mockReturnValue(
+        of({
+          weight: [30, 25, 20, 10, 5, 10],
+          stocks: ['A', 'B', 'C', 'D', 'E', 'Others'],
+          stockOthers: [
+            { label: 'F', value: 6 },
+            { label: 'G', value: 4 },
+          ],
+          sectors: ['Technology'],
+          sectorWeights: [100],
+          sectorOthers: [],
+          marketCaps: ['Large Cap'],
+          marketCapWeights: [100],
+        }),
+      );
+      fixture = TestBed.createComponent(DashboardPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      expect(component.compositionOthersEntries()).toHaveLength(2);
+      expect(component.othersTotal()).toBe(10);
+      expect(component.showCompositionOthers()).toBe(false);
+      component.toggleCompositionOthers();
+      expect(component.showCompositionOthers()).toBe(true);
+      const entries = component.compositionListEntries();
+      expect(entries[entries.length - 1]).toEqual(
+        expect.objectContaining({ label: 'Others', color: '#9ca3af' }),
+      );
     });
 
     it('should format tooltip labels for portfolio composition chart', () => {
