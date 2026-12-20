@@ -381,9 +381,13 @@ export class TransactionsPage implements AfterViewInit {
         this.applyDate.set(e.target.value);
       },
     );
-    const epoch = ddMmYyyyToEpoch(this.applyDate());
+    const dateValue = this.applyDate().trim();
+    const epoch = ddMmYyyyToEpoch(dateValue);
     if (!Number.isNaN(epoch)) {
-      this.applyDatepicker?.setDate(new Date(epoch), { clear: true });
+      const [day, month, year] = dateValue.split('/').map(Number);
+      this.applyDatepicker?.setDate(new Date(year, month - 1, day), {
+        clear: true,
+      });
     }
   }
 

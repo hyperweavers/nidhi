@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   inject,
   signal,
 } from '@angular/core';
@@ -79,7 +80,7 @@ enum PortfolioSortOrder {
   styleUrl: './portfolio.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PortfolioPage implements AfterViewInit {
+export class PortfolioPage implements AfterViewInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
