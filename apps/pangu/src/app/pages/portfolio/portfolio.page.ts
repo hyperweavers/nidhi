@@ -5,9 +5,12 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ElementRef,
   OnDestroy,
+  effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -111,12 +114,30 @@ export class PortfolioPage implements AfterViewInit, OnDestroy {
 
   private tableHeightObserver?: ResizeObserver;
 
+  private readonly holdingsTableRef =
+    viewChild<ElementRef<HTMLElement>>('holdingsTable');
+  private readonly holdingsHeaderRef = viewChild<ElementRef<HTMLElement>>(
+    'holdingsTableHeader',
+  );
+
+  /** Explicit pixel height for the virtual-scroll viewport (table height minus header row). */
+  public readonly holdingsViewportHeight = signal<number | undefined>(
+    undefined,
+  );
+
+  private holdingsViewportObserver?: ResizeObserver;
+
   public openMetricSheet(metric: MetricInfoKind): void {
     this.metricSheet.set(metric);
   }
 
   public closeMetricSheet(): void {
     this.metricSheet.set(undefined);
+  }
+
+  /** Stable row identity for the virtual scroll (survives live-price emissions). */
+  public trackByHolding(_index: number, holding: Holding): string {
+    return holding.id || holding.vendorCode?.etm?.primary || holding.name;
   }
 
   /** Holding weight in the portfolio (% of total market value). */
@@ -148,6 +169,28 @@ export class PortfolioPage implements AfterViewInit, OnDestroy {
 
   constructor() {
     const portfolioService = inject(PortfolioService);
+
+    // Keep the virtual-scroll viewport at a fixed pixel height derived
+    // from its table container, instead of relying on flex sizing
+    // through the measured sticky-section chain (flaky on mobile when
+    // the browser chrome shows/hides and 100dvh changes).
+    effect(() => {
+      const table = this.holdingsTableRef()?.nativeElement;
+      const header = this.holdingsHeaderRef()?.nativeElement;
+      if (!table || !header) return;
+
+      const measure = (): void => {
+        const height = Math.floor(table.clientHeight - header.offsetHeight);
+        if (height > 0) this.holdingsViewportHeight.set(height);
+      };
+
+      measure();
+      this.holdingsViewportObserver?.disconnect();
+      if (typeof ResizeObserver === 'undefined') return;
+      this.holdingsViewportObserver = new ResizeObserver(measure);
+      this.holdingsViewportObserver.observe(table);
+      this.holdingsViewportObserver.observe(header);
+    });
 
     this.portfolioSearchQuery$ = toObservable(this.portfolioSearchQuery).pipe(
       debounceTime(Constants.configs.defaults.SEARCH_DEBOUNCE_TIME),
@@ -308,6 +351,7 @@ export class PortfolioPage implements AfterViewInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.tableHeightObserver?.disconnect();
+    this.holdingsViewportObserver?.disconnect();
   }
 
   /** Green for non-negative %, red for negative %, default colour when hidden. */

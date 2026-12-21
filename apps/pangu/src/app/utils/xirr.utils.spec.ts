@@ -255,4 +255,46 @@ describe('holding/portfolio XIRR', () => {
     expect(calculateHoldingXirr(h, D('2025-01-01'))).toBeUndefined();
     expect(calculatePortfolioXirr([h], D('2025-01-01'))).toBeUndefined();
   });
+
+  it('portfolio younger than 30 days is not reported', () => {
+    const young = holding({
+      quantity: 10,
+      marketValue: 1100,
+      transactions: [
+        {
+          id: 'b',
+          type: TransactionType.BUY,
+          date: D('2024-12-20'),
+          quantity: 10,
+          price: 100,
+        },
+      ],
+    });
+
+    expect(calculatePortfolioXirr([young], D('2025-01-01'))).toBeUndefined();
+  });
+
+  it('portfolio at exactly 30 days is reported', () => {
+    const monthOld = holding({
+      quantity: 10,
+      marketValue: 1100,
+      transactions: [
+        {
+          id: 'b',
+          type: TransactionType.BUY,
+          date: D('2024-12-02'),
+          quantity: 10,
+          price: 100,
+        },
+      ],
+    });
+
+    expect(calculatePortfolioXirr([monthOld], D('2025-01-01'))).toBeDefined();
+  });
+
+  it('portfolio with no transactions is not reported', () => {
+    expect(
+      calculatePortfolioXirr([holding({})], D('2025-01-01')),
+    ).toBeUndefined();
+  });
 });

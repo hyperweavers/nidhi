@@ -209,9 +209,31 @@ export class DashboardService {
           const lastPortfolio =
             portfolioSeries[portfolioSeries.length - 1]?.value;
 
+          // Mirror the per-holding display rule (hidden under 30
+          // days): a portfolio younger than 30 days has no meaningful
+          // trailing return to annualize yet.
+          const firstTransactionDate = holdings.reduce<number | undefined>(
+            (earliest, holding) => {
+              for (const transaction of holding.transactions ?? []) {
+                if (
+                  Number.isFinite(transaction.date) &&
+                  (earliest === undefined || transaction.date < earliest)
+                ) {
+                  earliest = transaction.date;
+                }
+              }
+              return earliest;
+            },
+            undefined,
+          );
+
           return {
             portfolioTwrr:
-              lastPortfolio !== undefined ? lastPortfolio / 100 : undefined,
+              lastPortfolio !== undefined &&
+              firstTransactionDate !== undefined &&
+              Date.now() - firstTransactionDate >= 30 * 86400000
+                ? lastPortfolio / 100
+                : undefined,
             bySymbol,
           };
         }),

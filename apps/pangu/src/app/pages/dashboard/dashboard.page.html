@@ -58,7 +58,7 @@
               {{ day.label }} P&amp;L
             </div>
             <div
-              class="mt-1 flex w-full flex-wrap items-center gap-2 max-sm:justify-center"
+              class="mt-1 flex w-full flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:items-center"
             >
               <span
                 class="text-lg leading-none font-bold text-gray-900 dark:text-white"
@@ -104,7 +104,7 @@
               {{ total.label }} P&amp;L
             </div>
             <div
-              class="mt-1 flex w-full flex-wrap items-center gap-2 max-sm:justify-center"
+              class="mt-1 flex w-full flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:items-center"
             >
               <span
                 class="text-lg leading-none font-bold text-gray-900 dark:text-white"
@@ -297,13 +297,9 @@
   </div>
   } @if (hasPortfolio) {
   <!-- Portfolio Performance Chart Section -->
-  <div
-    #portfolioPerformanceChartContainer
-    class="flex flex-col"
-    [class.py-4]="!isPortfolioPerformanceChartInFullscreen"
-  >
+  <div #portfolioPerformanceChartContainer class="flex flex-col">
     <div
-      class="relative flex flex-1 flex-col bg-white py-4 dark:bg-gray-800"
+      class="relative flex min-h-0 flex-1 flex-col bg-white py-4 dark:bg-gray-800"
       [ngClass]="isPortfolioPerformanceChartInFullscreen ? 'pe-4' : 'shadow-sm rounded-md border border-gray-200 dark:border-gray-700'"
     >
       <div class="flex max-w-full flex-col px-4 pb-4">
@@ -424,7 +420,7 @@
       <!-- Portfolio Performance Chart -->
       <div
         #portfolioPerformanceChart
-        [ngClass]="isPortfolioPerformanceChartInFullscreen ? 'flex-1' : 'w-full h-80'"
+        [ngClass]="isPortfolioPerformanceChartInFullscreen ? 'flex-1 min-h-0' : 'w-full h-80'"
       >
         @if (isPortfolioPerformanceChartLoading) {
         <div
@@ -527,13 +523,9 @@
   </div>
   @if (hasPortfolio) {
   <!-- Portfolio Total Return Chart Section -->
-  <div
-    #totalReturnChartContainer
-    class="flex flex-col"
-    [class.py-4]="!isTotalReturnChartInFullscreen"
-  >
+  <div #totalReturnChartContainer class="flex flex-col">
     <div
-      class="relative flex flex-1 flex-col bg-white py-4 dark:bg-gray-800"
+      class="relative flex min-h-0 flex-1 flex-col bg-white py-4 dark:bg-gray-800"
       [ngClass]="isTotalReturnChartInFullscreen ? 'pe-4' : 'shadow-sm rounded-md border border-gray-200 dark:border-gray-700'"
     >
       <div class="flex max-w-full px-4 pb-4">
@@ -605,7 +597,7 @@
 
       <div
         #totalReturnChart
-        [ngClass]="isTotalReturnChartInFullscreen ? 'flex-1' : 'w-full h-80'"
+        [ngClass]="isTotalReturnChartInFullscreen ? 'flex-1 min-h-0' : 'w-full h-80'"
       >
         @if (isTotalReturnChartLoading) {
         <div

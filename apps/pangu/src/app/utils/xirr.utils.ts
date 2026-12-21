@@ -144,6 +144,30 @@ export function calculatePortfolioXirr(
   holdings: Holding[],
   now: number = Date.now(),
 ): number | undefined {
+  // Mirror the per-holding display rule (hidden under 30 days): a
+  // portfolio younger than 30 days annualizes a few days of movement
+  // into a meaningless percentage, so it is not reported at all.
+  const firstTransactionDate = holdings.reduce<number | undefined>(
+    (earliest, holding) => {
+      for (const transaction of holding.transactions ?? []) {
+        if (
+          Number.isFinite(transaction.date) &&
+          (earliest === undefined || transaction.date < earliest)
+        ) {
+          earliest = transaction.date;
+        }
+      }
+      return earliest;
+    },
+    undefined,
+  );
+  if (
+    firstTransactionDate === undefined ||
+    now - firstTransactionDate < 30 * DAY_MS
+  ) {
+    return undefined;
+  }
+
   const hasActiveWithoutPrice = holdings.some(
     (h) => (h.quantity || 0) > 0 && !hasLiveTerminalValue(h),
   );

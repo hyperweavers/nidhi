@@ -1831,6 +1831,23 @@ describe('PortfolioPage', () => {
       ).toBe(0);
     });
 
+    it('trackByHolding prefers id, then vendor code, then name', () => {
+      expect(component.trackByHolding(0, mockHolding)).toBe('h1');
+      expect(
+        component.trackByHolding(0, {
+          ...mockHolding,
+          id: undefined,
+        } as Holding),
+      ).toBe('RELIANCE');
+      expect(
+        component.trackByHolding(0, {
+          ...mockHolding,
+          id: undefined,
+          vendorCode: { etm: {} },
+        } as unknown as Holding),
+      ).toBe('Reliance Industries');
+    });
+
     it('openMetricSheet and close work', () => {
       component.openMetricSheet('twrr');
       expect(component.metricSheet()).toBe('twrr');

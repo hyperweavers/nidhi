@@ -1500,6 +1500,36 @@ describe('DashboardService', () => {
       expect(twrrs.get('comp-123')).toBeCloseTo(26.805);
     });
 
+    it('returns undefined portfolio TWRR for a portfolio younger than 30 days', async () => {
+      const original = mockPortfolio.holdings;
+      (mockPortfolio as { holdings: unknown[] }).holdings = [
+        {
+          ...original[0],
+          transactions: [
+            {
+              ...original[0].transactions[0],
+              date: Date.now() - 5 * 86400000,
+            },
+          ],
+        },
+      ];
+      try {
+        const twrr = await firstValueFrom(
+          service.getPortfolioTwrr$().pipe(timeout(3000)),
+        );
+        expect(twrr).toBeUndefined();
+
+        const twrrs = await firstValueFrom(
+          service.getHoldingTwrrs$().pipe(timeout(3000)),
+        );
+        // Per-holding TWRR is still computed (its <30d suppression is a
+        // display-layer rule); only the portfolio figure is withheld.
+        expect(twrrs.has('comp-123')).toBe(true);
+      } finally {
+        (mockPortfolio as { holdings: unknown[] }).holdings = original;
+      }
+    });
+
     it('computes portfolio TWRR', async () => {
       const twrr = await firstValueFrom(
         service.getPortfolioTwrr$().pipe(timeout(3000)),

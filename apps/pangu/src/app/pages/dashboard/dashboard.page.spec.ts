@@ -1056,13 +1056,6 @@ describe('DashboardPage', () => {
       component.setTotalReturnChartPeriod(undefined as never);
       expect(component.activeTotalReturnChartPeriod()).toBeTruthy();
     });
-
-    it('coalesces duplicate scheduled resizes', fakeAsync(() => {
-      (component as any).scheduleChartResize();
-      (component as any).scheduleChartResize();
-      tick(100);
-      expect((component as any).chartResizeFrame).toBeUndefined();
-    }));
   });
 
   describe('Portfolio Composition Chart', () => {
@@ -1276,7 +1269,7 @@ describe('DashboardPage', () => {
       expect(chart.resize).toHaveBeenCalled();
     });
 
-    it('should render the fullscreen layout before resizing the chart', () => {
+    it('resizes synchronously to the current box on fullscreen change (stocks approach)', () => {
       renderedFixture();
       const chartEl = component['totalReturnChartRef']()
         .nativeElement as HTMLElement;
@@ -1304,7 +1297,11 @@ describe('DashboardPage', () => {
       component.onFullscreenChange();
 
       expect(component.isTotalReturnChartInFullscreen).toBe(true);
-      expect(chart.resize).toHaveBeenCalledWith(800, 600);
+      // Stocks-style synchronous resize: the flex-1 fullscreen layout
+      // is not rendered yet, so the current (h-80) box is used. The
+      // canvas never grows past it here, so it cannot overflow and
+      // clip after rotating to landscape.
+      expect(chart.resize).toHaveBeenCalledWith(300, 320);
     });
 
     it('should call requestFullscreen when not in fullscreen', () => {

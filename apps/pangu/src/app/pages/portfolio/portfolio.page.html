@@ -1,4 +1,7 @@
-<div class="overflow-y-auto pb-4" [style.height]="tableSectionHeight()">
+<div
+  class="overflow-y-auto overscroll-contain pb-4"
+  [style.height]="tableSectionHeight()"
+>
   @if (portfolio$ | async; as portfolio) { @if (portfolio.investment > 0 ||
   portfolio.marketValue > 0) {
   <!-- Summary -->
@@ -589,36 +592,23 @@
     {
     <!-- Virtual Scroll Table -->
     <div
+      #holdingsTable
       class="flex min-h-0 flex-1 flex-col overflow-hidden shadow-sm sm:mx-4 sm:rounded-md sm:border sm:border-gray-200 sm:dark:border-gray-700"
     >
       <div
+        #holdingsTableHeader
         class="flex shrink-0 bg-gray-50 text-center text-xs font-bold text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400"
       >
         <div class="min-w-0 flex-1 p-2 text-left">
           <div class="whitespace-nowrap">Company (Qty)</div>
-          <div>Avg. Price (&#8377;)</div>
-          <div>Investment (&#8377;)</div>
+          <div class="whitespace-nowrap">Avg. Price (&#8377;)</div>
+          <div class="whitespace-nowrap">Investment (&#8377;)</div>
+          <div class="whitespace-nowrap">Weight (%)</div>
         </div>
         <div class="w-20 shrink-0 p-2 text-center sm:w-24">
-          <div>Day P/L (&#8377;)</div>
-          <div>Day P/L (%)</div>
-          <div>LTP (&#8377;)</div>
-        </div>
-        <div class="w-24 shrink-0 p-2 text-center sm:w-28">
-          <div>Total P/L (&#8377;)</div>
-          <div>Total P/L (%)</div>
-          <div>Cur. Val. (&#8377;)</div>
-        </div>
-        <div class="w-20 shrink-0 p-2 text-center sm:w-24">
-          <div class="whitespace-nowrap">
-            <button
-              type="button"
-              (click)="openMetricSheet('xirr')"
-              class="cursor-help whitespace-nowrap underline decoration-dotted underline-offset-4"
-            >
-              XIRR (%)
-            </button>
-          </div>
+          <div class="whitespace-nowrap">Day P/L (&#8377;)</div>
+          <div class="whitespace-nowrap">Day P/L (%)</div>
+          <div class="whitespace-nowrap">LTP (&#8377;)</div>
           <div class="whitespace-nowrap">
             <button
               type="button"
@@ -628,20 +618,34 @@
               TWRR 5Y (%)
             </button>
           </div>
-          <div class="whitespace-nowrap">Weight (%)</div>
+        </div>
+        <div class="w-24 shrink-0 p-2 text-center sm:w-28">
+          <div class="whitespace-nowrap">Total P/L (&#8377;)</div>
+          <div class="whitespace-nowrap">Total P/L (%)</div>
+          <div class="whitespace-nowrap">Cur. Val. (&#8377;)</div>
+          <div class="whitespace-nowrap">
+            <button
+              type="button"
+              (click)="openMetricSheet('xirr')"
+              class="cursor-help whitespace-nowrap underline decoration-dotted underline-offset-4"
+            >
+              XIRR (%)
+            </button>
+          </div>
         </div>
       </div>
 
       <cdk-virtual-scroll-viewport
-        itemSize="77"
-        class="w-full max-w-full flex-1"
+        itemSize="96"
+        class="w-full max-w-full"
+        [style.height.px]="holdingsViewportHeight() ?? 320"
       >
         <!-- Data rows -->
         <ng-template
           cdkVirtualFor
           let-holding
           [cdkVirtualForOf]="portfolio.holdings"
-          trackBy
+          [cdkVirtualForTrackBy]="trackByHolding"
         >
           <div
             [routerLink]="['/' + Routes.STOCKS, holding.vendorCode.etm.primary]"
@@ -669,6 +673,10 @@
                 <div class="truncate">
                   {{ holding.investment | valueOrPlaceholder }}
                 </div>
+                <div>
+                  {{ getHoldingWeightPercent(holding, portfolio.marketValue) |
+                  valueOrPlaceholder }}
+                </div>
               </div>
             </div>
             <div
@@ -688,6 +696,11 @@
                 {{ $safeNavigationMigration(holding.quote?.nse?.price) |
                 valueOrPlaceholder }}
               </div>
+              <div
+                [ngClass]="percentColorClass(getHoldingTwrrPercent(holding))"
+              >
+                {{ getHoldingTwrrPercent(holding) | valueOrPlaceholder }}
+              </div>
             </div>
             <div
               class="w-24 shrink-0 p-2 text-center sm:w-28"
@@ -703,23 +716,10 @@
                 valueOrPlaceholder }}%)
               </div>
               <div>{{ holding.marketValue | valueOrPlaceholder }}</div>
-            </div>
-            <div
-              class="flex w-24 shrink-0 flex-col items-center justify-center p-2 text-center"
-            >
               <div
                 [ngClass]="percentColorClass(getHoldingXirrPercent(holding))"
               >
                 {{ getHoldingXirrPercent(holding) | valueOrPlaceholder }}
-              </div>
-              <div
-                [ngClass]="percentColorClass(getHoldingTwrrPercent(holding))"
-              >
-                {{ getHoldingTwrrPercent(holding) | valueOrPlaceholder }}
-              </div>
-              <div>
-                {{ getHoldingWeightPercent(holding, portfolio.marketValue) |
-                valueOrPlaceholder }}
               </div>
             </div>
           </div>

@@ -297,9 +297,6 @@ export class DashboardPage implements OnDestroy {
   private sensexSeries?: ISeriesApi<any>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private zeroLineSeries?: ISeriesApi<any>;
-  private chartResizeObserver?: ResizeObserver;
-  private chartResizeFrame?: number;
-  private readonly observedChartElements = new Set<Element>();
   private readonly boundCrosshairHandler =
     this.chartCrosshairMoveEventHandler.bind(this);
 
@@ -320,7 +317,9 @@ export class DashboardPage implements OnDestroy {
         this.setChartPeriod(this.activeChartPeriod());
       }
 
-      this.resizeChart(this.totalReturnChart, this.totalReturnChartRef());
+      if (this.resizeChart(this.totalReturnChart, this.totalReturnChartRef())) {
+        this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
+      }
     });
 
     settingsService.settings$
@@ -605,20 +604,14 @@ export class DashboardPage implements OnDestroy {
     const isTotalFullscreen = !!(
       totalContainer && this.document.fullscreenElement === totalContainer
     );
-    const fullscreenStateChanged =
-      this.isPortfolioPerformanceChartInFullscreen !== isPerfFullscreen ||
-      this.isTotalReturnChartInFullscreen !== isTotalFullscreen;
-
     this.isPortfolioPerformanceChartInFullscreen = isPerfFullscreen;
     this.isTotalReturnChartInFullscreen = isTotalFullscreen;
 
-    // The chart containers only pick up their fullscreen dimensions after the
-    // `[ngClass]` bindings are applied. Render them before measuring so the
-    // charts resize to the fullscreen (or restored) box instead of the stale
-    // one they had when the event fired.
-    if (fullscreenStateChanged) {
-      this.cdr.detectChanges();
-    }
+    // Mirror the stock-detail chart approach: resize synchronously to
+    // the box as it is at `fullscreenchange` time. Growing the canvas
+    // to fill the fullscreen box here left it overflowing (clipped)
+    // after the device rotated to landscape; the window-resize
+    // subscription above keeps the canvas matched on rotation.
 
     if (
       (isPerfFullscreen || wasPerfFullscreen) &&
@@ -696,10 +689,6 @@ export class DashboardPage implements OnDestroy {
   public ngOnDestroy(): void {
     if (this.chart) {
       this.chart.unsubscribeCrosshairMove(this.boundCrosshairHandler);
-    }
-    this.chartResizeObserver?.disconnect();
-    if (this.chartResizeFrame !== undefined) {
-      cancelAnimationFrame(this.chartResizeFrame);
     }
   }
 
@@ -817,8 +806,6 @@ export class DashboardPage implements OnDestroy {
             ]
           : [],
       );
-      this.observeChartResize(chartRef.nativeElement);
-
       this.portfolioValuesByTime = new Map(
         data.portfolio.map((point) => [String(point.time), point.value]),
       );
@@ -1115,38 +1102,11 @@ export class DashboardPage implements OnDestroy {
       }
 
       this.totalReturnSeries.setData(data);
-      this.observeChartResize(chartRef.nativeElement);
 
       this.totalReturnChart.timeScale().fitContent();
 
       this.setTotalReturnChartPeriod(this.activeTotalReturnChartPeriod());
     }
-  }
-
-  /**
-   * Keep chart canvases matched to their containers on every layout
-   * change (fullscreen transitions settle after the event fires, which
-   * previously left charts cut off at the bottom).
-   */
-  private observeChartResize(element: Element): void {
-    if (!this.chartResizeObserver) {
-      this.chartResizeObserver = new ResizeObserver(() => {
-        this.scheduleChartResize();
-      });
-    }
-    if (!this.observedChartElements.has(element)) {
-      this.observedChartElements.add(element);
-      this.chartResizeObserver.observe(element);
-    }
-  }
-
-  private scheduleChartResize(): void {
-    if (this.chartResizeFrame !== undefined) return;
-    this.chartResizeFrame = requestAnimationFrame(() => {
-      this.chartResizeFrame = undefined;
-      this.resizeChart(this.chart, this.portfolioPerformanceChartRef());
-      this.resizeChart(this.totalReturnChart, this.totalReturnChartRef());
-    });
   }
 
   /**
