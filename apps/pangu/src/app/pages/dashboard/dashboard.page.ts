@@ -715,9 +715,21 @@ export class DashboardPage implements OnDestroy {
 
   private initPortfolioPerformanceChart(
     data: PortfolioPerformanceChartData,
+    attempt = 0,
   ): void {
     const chartRef = this.portfolioPerformanceChartRef();
-    if (chartRef?.nativeElement) {
+    if (!chartRef?.nativeElement) {
+      // Data can arrive before the @if(hasPortfolio) block renders
+      // the chart container; retry on the next frame instead of
+      // silently dropping the chart (blank until a period change).
+      if (attempt < 30) {
+        requestAnimationFrame(() =>
+          this.initPortfolioPerformanceChart(data, attempt + 1),
+        );
+      }
+      return;
+    }
+    {
       if (!this.chart) {
         const container = chartRef.nativeElement;
         this.chart = createChart(container, {
@@ -1061,9 +1073,17 @@ export class DashboardPage implements OnDestroy {
     }
   }
 
-  private initTotalReturnChart(data: ChartData[]): void {
+  private initTotalReturnChart(data: ChartData[], attempt = 0): void {
     const chartRef = this.totalReturnChartRef();
-    if (chartRef?.nativeElement) {
+    if (!chartRef?.nativeElement) {
+      if (attempt < 30) {
+        requestAnimationFrame(() =>
+          this.initTotalReturnChart(data, attempt + 1),
+        );
+      }
+      return;
+    }
+    {
       if (!this.totalReturnChart) {
         this.totalReturnChart = createChart(chartRef.nativeElement, {
           layout: {

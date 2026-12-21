@@ -290,6 +290,36 @@ describe('DashboardService', () => {
       expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
     });
 
+    it('should emit empty chart data instead of erroring when the peer chart fetch fails', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          {
+            provide: MarketService,
+            useValue: {
+              getMainIndices: jest.fn().mockReturnValue(of([])),
+              getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
+              getHistoricPeerChart: jest
+                .fn()
+                .mockReturnValue(throwError(() => new Error('down'))),
+              getHistoricalChart: jest.fn().mockReturnValue(of([])),
+            },
+          },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(mockPortfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_WEEK).pipe(timeout(3000)),
+      );
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
+    });
+
     it('should treat ONE_DAY as ONE_WEEK for the peer chart', async () => {
       const mockChartService = {
         getMainIndices: jest.fn().mockReturnValue(of([])),
@@ -1165,6 +1195,22 @@ describe('DashboardService', () => {
 
       return mockChartService;
     }
+
+    it('should emit empty instead of erroring when the peer chart fetch fails', async () => {
+      const mockChartService = createTotalReturnService(
+        mockPortfolio,
+        totalReturnPeerData,
+      );
+      mockChartService.getHistoricPeerChart.mockReturnValue(
+        throwError(() => new Error('down')),
+      );
+
+      await expect(
+        firstValueFrom(
+          service.getTotalReturnChart(Period.ONE_WEEK).pipe(timeout(3000)),
+        ),
+      ).resolves.toEqual([]);
+    });
 
     it('should return empty when there is no portfolio', async () => {
       createTotalReturnService(

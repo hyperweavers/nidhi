@@ -271,6 +271,10 @@ export class DashboardService {
             map((peerChartData) =>
               this.calculatePortfolioSeries(holdings, peerChartData),
             ),
+            // A failed peer-chart fetch must not kill the dashboard
+            // subscription (blank chart until navigation); emit empty
+            // like the benchmark series do.
+            catchError(() => of([] as ChartData[])),
           );
 
         const niftyId =
@@ -322,6 +326,7 @@ export class DashboardService {
             map((peerChartData) =>
               this.calculateTotalReturnSeries(holdings, peerChartData),
             ),
+            catchError(() => of([] as ChartData[])),
           );
       }),
     );

@@ -561,6 +561,29 @@ describe('DashboardPage', () => {
       );
     });
 
+    it('retries init when the chart container is not rendered yet', async () => {
+      renderedFixture();
+      const realRef = component['totalReturnChartRef'];
+      Object.defineProperty(component, 'totalReturnChartRef', {
+        writable: true,
+        value: () => undefined,
+      });
+
+      component['initTotalReturnChart'](mockChartData);
+      expect(component['totalReturnChart']).toBeUndefined();
+
+      Object.defineProperty(component, 'totalReturnChartRef', {
+        writable: true,
+        value: realRef,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(component['totalReturnChart']).toBeTruthy();
+      expect(component['totalReturnSeries'].setData).toHaveBeenCalledWith(
+        mockChartData,
+      );
+    });
+
     it('should re-init with timeVisible false for non-1D periods', () => {
       renderedFixture();
       component['initTotalReturnChart'](mockChartData);
