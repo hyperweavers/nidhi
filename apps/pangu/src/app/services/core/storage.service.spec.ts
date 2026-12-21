@@ -2,6 +2,7 @@
 import { firstValueFrom } from 'rxjs';
 
 import { db } from '../../db/app.db';
+import { PendingCorporateEvent } from '../../models/corporate-action';
 import { TransactionType } from '../../models/portfolio';
 import { Stock } from '../../models/stock';
 import { StorageService } from './storage.service';
@@ -377,6 +378,95 @@ describe('StorageService', () => {
 
       expect(db.delete).toHaveBeenCalled();
       expect(db.open).toHaveBeenCalled();
+    });
+  });
+  describe('pending corporate events', () => {
+    const pending: PendingCorporateEvent[] = [
+      {
+        key: 'dividend:2026-11-12:19',
+        source: 'et',
+        section: 'dividend',
+        exDate: '2026-11-12',
+        dividendPerShare: 19,
+        status: 'pending',
+        firstSeenAt: 1,
+      },
+    ];
+
+    it('setPendingCorporateEvents updates events and sync time', async () => {
+      (db.stocks.get as jest.Mock).mockResolvedValue({ id: 'h1' });
+      (db.stocks.update as jest.Mock).mockResolvedValue(1);
+      await service.setPendingCorporateEvents('h1', pending, 12345);
+      expect(db.stocks.update).toHaveBeenCalledWith('h1', {
+        pendingCorporateEvents: pending,
+        lastCorporateSyncAt: 12345,
+      });
+    });
+
+    it('setPendingCorporateEvents is a no-op for a missing holding', async () => {
+      (db.stocks.get as jest.Mock).mockResolvedValue(undefined);
+      await service.setPendingCorporateEvents('missing', pending);
+      expect(db.stocks.update).not.toHaveBeenCalled();
+    });
+
+    it('updatePendingEventStatus maps only the matching event', async () => {
+      (db.stocks.get as jest.Mock).mockResolvedValue({
+        id: 'h1',
+        pendingCorporateEvents: pending,
+      });
+      (db.stocks.update as jest.Mock).mockResolvedValue(1);
+      await service.updatePendingEventStatus(
+        'h1',
+        'dividend:2026-11-12:19',
+        'rejected',
+      );
+      expect(db.stocks.update).toHaveBeenCalledWith('h1', {
+        pendingCorporateEvents: [{ ...pending[0], status: 'rejected' }],
+      });
+    });
+
+    it('applyPendingCorporateEvent appends transaction and marks applied', async () => {
+      (db.stocks.get as jest.Mock).mockResolvedValue({
+        id: 'h1',
+        transactions: [],
+        pendingCorporateEvents: pending,
+      });
+      (db.stocks.update as jest.Mock).mockResolvedValue(1);
+      const transaction = {
+        id: 'tx9',
+        type: TransactionType.DIVIDEND,
+        date: 1000,
+        quantity: 10,
+        price: 19,
+        amount: 190,
+      };
+      await service.applyPendingCorporateEvent(
+        'h1',
+        'dividend:2026-11-12:19',
+        transaction,
+      );
+      expect(db.stocks.update).toHaveBeenCalledWith('h1', {
+        transactions: [transaction],
+        pendingCorporateEvents: [
+          {
+            ...pending[0],
+            status: 'applied',
+            appliedTransactionId: 'tx9',
+          },
+        ],
+      });
+    });
+
+    it('applyPendingCorporateEvent is a no-op for a missing holding', async () => {
+      (db.stocks.get as jest.Mock).mockResolvedValue(undefined);
+      await service.applyPendingCorporateEvent('missing', 'k', {
+        id: 'tx',
+        type: TransactionType.BONUS,
+        date: 1,
+        quantity: 1,
+        price: 0,
+      });
+      expect(db.stocks.update).not.toHaveBeenCalled();
     });
   });
 });

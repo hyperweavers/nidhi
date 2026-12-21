@@ -75,7 +75,7 @@ describe('PortfolioPopoverComponent', () => {
     expect(instance.destroy).toHaveBeenCalledTimes(1);
   });
 
-  it('should format all six stats in order', async () => {
+  it('should format all eight stats in order', async () => {
     await setup(makeHolding());
     const stats = component['stats']();
     expect(stats.map((s) => s.label)).toEqual([
@@ -85,6 +85,8 @@ describe('PortfolioPopoverComponent', () => {
       'Current Value',
       'Total P/L',
       'Total P/L %',
+      'XIRR',
+      'TWRR (5Y)',
     ]);
     expect(stats[0].value).toContain('100');
     expect(stats[1].value).toBe('10');
@@ -92,6 +94,109 @@ describe('PortfolioPopoverComponent', () => {
       '[role="tooltip"] .font-medium',
     );
     expect(values[4].className).toContain('text-green-500');
+  });
+
+  it('shows XIRR and TWRR percentages for seasoned holdings', async () => {
+    await setup(
+      makeHolding({
+        xirr: 0.25,
+        transactions: [
+          {
+            id: 't1',
+            type: 'BUY' as never,
+            date: new Date('2024-01-01').getTime(),
+            quantity: 10,
+            price: 100,
+          },
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('twrr', 0.1);
+    fixture.detectChanges();
+    const stats = component['stats']();
+    expect(stats[6].value).toBe('25.00%');
+    expect(stats[6].direction).toBe(Direction.UP);
+    expect(stats[7].value).toBe('10.00%');
+  });
+
+  it('hides XIRR/TWRR for holdings younger than 30 days', async () => {
+    await setup(
+      makeHolding({
+        xirr: 0.25,
+        transactions: [
+          {
+            id: 't1',
+            type: 'BUY' as never,
+            date: Date.now() - 1000,
+            quantity: 10,
+            price: 100,
+          },
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('twrr', 0.1);
+    fixture.detectChanges();
+    const stats = component['stats']();
+    expect(stats[6].value).toBe('--');
+    expect(stats[7].value).toBe('--');
+  });
+
+  it('shows negative TWRR input in red', async () => {
+    await setup(
+      makeHolding({
+        transactions: [
+          {
+            id: 't1',
+            type: 'BUY' as never,
+            date: new Date('2024-01-01').getTime(),
+            quantity: 10,
+            price: 100,
+          },
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('twrr', -0.05);
+    fixture.detectChanges();
+    const stats = component['stats']();
+    expect(stats[7].value).toBe('-5.00%');
+    expect(stats[7].direction).toBe(Direction.DOWN);
+  });
+
+  it('shows negative XIRR in red and falls back to holding twrr', async () => {
+    await setup(
+      makeHolding({
+        xirr: -0.05,
+        twrr: 0.2,
+        transactions: [
+          {
+            id: 't1',
+            type: 'BUY' as never,
+            date: new Date('2024-01-01').getTime(),
+            quantity: 10,
+            price: 100,
+          },
+        ],
+      }),
+    );
+    const stats = component['stats']();
+    expect(stats[6].value).toBe('-5.00%');
+    expect(stats[6].direction).toBe(Direction.DOWN);
+    expect(stats[7].value).toBe('20.00%');
+  });
+
+  it('hides XIRR when the holding has no transactions', async () => {
+    await setup(makeHolding({ xirr: 0.25, transactions: [] }));
+    const stats = component['stats']();
+    expect(stats[6].value).toBe('--');
+    expect(stats[6].direction).toBeUndefined();
+  });
+
+  it('shows placeholders when total profit/loss is missing entirely', async () => {
+    await setup(makeHolding({ totalProfitLoss: undefined }));
+    const stats = component['stats']();
+    expect(stats[4].value).toBe('--');
+    expect(stats[5].value).toBe('--');
+    expect(stats[5].direction).toBeUndefined();
   });
 
   it('should color losses red and placeholders for missing values', async () => {

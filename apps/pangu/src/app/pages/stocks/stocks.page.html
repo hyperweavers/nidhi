@@ -11,7 +11,11 @@
       </div>
 
       @if (portfolioHolding$ | async; as holding) {
-      <app-portfolio-popover class="mt-1 shrink-0" [holding]="holding" />
+      <app-portfolio-popover
+        class="mt-1 shrink-0"
+        [holding]="holding"
+        [twrr]="holdingTwrrs().get(holding.vendorCode.etm.primary)"
+      />
       }
 
       <div class="flex items-center space-x-2">

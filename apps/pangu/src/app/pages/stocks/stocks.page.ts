@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { LOGGER } from '@nidhi/shared-logger';
@@ -55,6 +55,7 @@ import { WatchList } from '../../models/watch-list';
 import { ValueOrPlaceholderPipe } from '../../pipes/value-or-placeholder.pipe';
 import { MarketService } from '../../services/core/market.service';
 import { SettingsService } from '../../services/core/settings.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { PortfolioService } from '../../services/portfolio.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { ChartUtils } from '../../utils/chart.utils';
@@ -97,6 +98,11 @@ export class StocksPage implements OnDestroy {
   public isChartLoading = true;
   public isChartInFullscreen = false;
   public isChartNoData = false;
+
+  public readonly holdingTwrrs = toSignal(
+    inject(DashboardService).getHoldingTwrrs$(),
+    { initialValue: new Map<string, number>() },
+  );
 
   public readonly showAddToListDrawer = signal(false);
   public readonly currentStock = signal<Stock | null | undefined>(undefined);

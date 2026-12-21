@@ -260,6 +260,62 @@
               >
                 Sell
               </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.DIVIDEND)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.DIVIDEND)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Dividend
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.BONUS)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.BONUS)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Bonus
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.SPLIT)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.SPLIT)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Split
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.RIGHTS)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.RIGHTS)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Rights
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.BUYBACK)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.BUYBACK)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Buyback
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.MERGER)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.MERGER)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Merger
+              </li>
+              <li
+                (click)="filterTransactions(TransactionsFilter.DELISTING)"
+                (keydown.enter)="filterTransactions(TransactionsFilter.DELISTING)"
+                tabindex="0"
+                class="block cursor-pointer px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                Delisting
+              </li>
             </ul>
           </div>
         </div>
@@ -290,10 +346,405 @@
     </div>
   </div>
 
+  <!-- Corporate action suggestions + actions -->
+  <div class="flex flex-wrap justify-between gap-3 px-4 pb-3 md:justify-end">
+    <button
+      type="button"
+      (click)="checkCorporateActions()"
+      [disabled]="checkingCorporateActions()"
+      class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex items-center gap-2 rounded-md px-4 py-2 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden disabled:opacity-60"
+    >
+      <svg
+        class="h-4 w-4"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
+        />
+      </svg>
+      Corporate Actions
+    </button>
+    <button
+      type="button"
+      (click)="showMergerWizard.set(true)"
+      class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex items-center gap-2 rounded-md px-4 py-2 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden"
+    >
+      <svg
+        class="h-4 w-4"
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M12 4.5v15m7.5-7.5h-15"
+        />
+      </svg>
+      Merger
+    </button>
+  </div>
+
+  @if (pendingEvents$ | async; as pendingItems) { @if (pendingItems.length > 0)
+  {
+  <div class="px-4 pb-3">
+    <div
+      class="rounded-md border border-gray-200 bg-white shadow-xs dark:border-gray-700 dark:bg-gray-800"
+    >
+      <button
+        type="button"
+        (click)="toggleSuggestionsExpanded()"
+        [attr.aria-expanded]="showSuggestions()"
+        class="flex w-full items-center justify-between p-4 text-left"
+      >
+        <span class="text-base font-normal text-gray-500 dark:text-gray-400"
+          >Corporate Actions pending for confirmation
+          <span
+            class="bg-primary-700 dark:bg-primary-600 ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold text-white"
+            >{{ pendingCount(pendingItems) }}</span
+          >
+        </span>
+        <svg
+          class="h-5 w-5 text-gray-500 transition-transform dark:text-gray-400"
+          [class.rotate-180]="showSuggestions()"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="m19 9-7 7-7-7"
+          />
+        </svg>
+      </button>
+      @if (showSuggestions()) {
+      <div
+        class="max-h-[50vh] space-y-3 overflow-y-auto border-t border-gray-200 p-4 dark:border-gray-700"
+      >
+        @if (currentPendingItem(pendingItems); as item) {
+        <div class="flex items-center justify-between">
+          <button
+            type="button"
+            (click)="prevPendingItem(pendingItems)"
+            [disabled]="suggestionIndex() === 0"
+            aria-label="Previous"
+            class="rounded-lg border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <svg
+              class="h-5 w-5"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M13.729 5.575c1.304-1.074 3.27-.146 3.27 1.544v9.762c0 1.69-1.966 2.618-3.27 1.544l-5.927-4.881a2 2 0 0 1 0-3.088l5.927-4.88Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+          <span class="text-sm text-gray-500 dark:text-gray-400"
+            >{{ suggestionIndexLabel(pendingItems) }}</span
+          >
+          <button
+            type="button"
+            (click)="nextPendingItem(pendingItems)"
+            [disabled]="suggestionIndex() >= pendingCount(pendingItems) - 1"
+            aria-label="Next"
+            class="rounded-lg border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            <svg
+              class="h-5 w-5"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              fill="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M10.271 5.575C8.967 4.501 7 5.43 7 7.12v9.762c0 1.69 1.967 2.618 3.271 1.544l5.927-4.881a2 2 0 0 0 0-3.088l-5.927-4.88Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </button>
+        </div>
+        <div
+          class="rounded-md border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-700 dark:bg-gray-800"
+        >
+          <h4 class="font-medium text-gray-900 dark:text-white">
+            {{ eventTitle(item.holding, item.event) }}
+          </h4>
+          <p class="mt-1 text-sm text-gray-900 dark:text-white">
+            {{ describeEvent(item.holding, item.event) }}
+          </p>
+          @if (selectedApplyKey() === item.holding.id! + '|' + item.event.key) {
+          <div class="mt-4 space-y-4">
+            @if (item.event.section === 'rights') {
+            <div>
+              <label
+                for="rightsOutcome"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >What did you do?</label
+              >
+              <select
+                id="rightsOutcome"
+                name="rightsOutcome"
+                [(ngModel)]="applyRightsOutcome"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              >
+                <option value="subscribe">Subscribe (buy new shares)</option>
+                <option value="sell">Sell the rights</option>
+                <option value="lapse">Let it expire (do nothing)</option>
+              </select>
+            </div>
+            } @if (item.event.section !== 'rights' || applyRightsOutcome() !==
+            'lapse') {
+            <div>
+              <label
+                for="applyDate"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Date received / credited</label
+              >
+              <div class="relative">
+                <div
+                  class="pointer-events-none absolute inset-y-0 inset-s-0 flex items-center ps-3.5"
+                >
+                  <svg
+                    class="h-4 w-4 text-gray-500 dark:text-gray-400"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H4a2 2 0 0 0-2 2v2h18V4ZM0 18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"
+                    />
+                  </svg>
+                </div>
+                <input
+                  #applyDateInput
+                  type="text"
+                  id="applyDate"
+                  name="applyDate"
+                  [(ngModel)]="applyDate"
+                  class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 ps-10 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                  placeholder="DD/MM/YYYY"
+                  readonly
+                />
+              </div>
+            </div>
+            @if (item.event.section === 'dividend') {
+            <div>
+              <label
+                for="applyQty"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Eligible shares</label
+              >
+              <input
+                type="number"
+                id="applyQty"
+                name="applyQty"
+                [(ngModel)]="applyQuantity"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            <div>
+              <label
+                for="applyPrice"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Dividend per share (₹)</label
+              >
+              <input
+                type="number"
+                id="applyPrice"
+                name="applyPrice"
+                [(ngModel)]="applyPrice"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            <div>
+              <label
+                for="applyAmount"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Amount received (₹)</label
+              >
+              <input
+                type="number"
+                id="applyAmount"
+                name="applyAmount"
+                [(ngModel)]="applyAmount"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            } @if (item.event.section === 'bonus') {
+            <div>
+              <label
+                for="applyQty"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Extra shares received</label
+              >
+              <input
+                type="number"
+                id="applyQty"
+                name="applyQty"
+                [(ngModel)]="applyQuantity"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            } @if (item.event.section === 'rights' && applyRightsOutcome() ===
+            'subscribe') {
+            <div>
+              <label
+                for="applyQty"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Shares subscribed</label
+              >
+              <input
+                type="number"
+                id="applyQty"
+                name="applyQty"
+                [(ngModel)]="applyQuantity"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            <div>
+              <label
+                for="applyPrice"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Price per share paid (₹)</label
+              >
+              <input
+                type="number"
+                id="applyPrice"
+                name="applyPrice"
+                [(ngModel)]="applyPrice"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            <div>
+              <label
+                for="applyAmount"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Total amount paid (₹, optional)</label
+              >
+              <input
+                type="number"
+                id="applyAmount"
+                name="applyAmount"
+                [(ngModel)]="applyAmount"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            } @if (item.event.section === 'rights' && applyRightsOutcome() ===
+            'sell') {
+            <div>
+              <label
+                for="applyQty"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Rights sold</label
+              >
+              <input
+                type="number"
+                id="applyQty"
+                name="applyQty"
+                [(ngModel)]="applyQuantity"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            <div>
+              <label
+                for="applyAmount"
+                class="mb-2 block text-sm font-medium text-gray-900 dark:text-white"
+                >Amount received (₹)</label
+              >
+              <input
+                type="number"
+                id="applyAmount"
+                name="applyAmount"
+                [(ngModel)]="applyAmount"
+                class="focus:ring-primary-600 focus:border-primary-600 dark:focus:ring-primary-500 dark:focus:border-primary-500 block w-full rounded-md border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+              />
+            </div>
+            } } @if (applyError()) {
+            <p class="text-sm text-red-600 dark:text-red-500">
+              {{ applyError() }}
+            </p>
+            }
+            <div class="flex justify-end gap-3">
+              <button
+                type="button"
+                (click)="applyPending(item)"
+                class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex items-center rounded-md px-4 py-2 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                (click)="closeApply()"
+                class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-center text-sm font-medium text-gray-900 hover:bg-gray-100 focus:ring-4 focus:outline-hidden dark:border-gray-600 dark:text-white dark:hover:bg-gray-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+          } @else {
+          <div class="mt-3 flex justify-end gap-3">
+            <button
+              type="button"
+              (click)="openApply(item)"
+              class="bg-primary-700 hover:bg-primary-800 focus:ring-primary-300 dark:bg-primary-600 dark:hover:bg-primary-700 dark:focus:ring-primary-800 inline-flex items-center rounded-md px-4 py-2 text-center text-sm font-medium text-white focus:ring-4 focus:outline-hidden"
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              (click)="rejectPending(item)"
+              class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-center text-sm font-medium text-gray-900 hover:bg-gray-100 focus:ring-4 focus:outline-hidden dark:border-gray-600 dark:text-white dark:hover:bg-gray-600"
+            >
+              Reject
+            </button>
+          </div>
+          }
+        </div>
+        } @else {
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          No updates are waiting for your confirmation.
+        </p>
+        } @for (item of upcomingItems(pendingItems); track item.holding.id +
+        item.event.key) {
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          Upcoming: {{ describeEvent(item.holding, item.event) }}
+        </p>
+        }
+      </div>
+      }
+    </div>
+  </div>
+  } }
+
   <!-- Virtual Scroll Table -->
   @if (transactions$ | async; as transactions) { @if (transactions.length > 0) {
   <div
-    class="flex flex-1 flex-col overflow-hidden shadow-sm sm:mx-4 sm:rounded-md sm:border sm:border-gray-200 sm:dark:border-gray-700"
+    class="flex min-h-0 flex-1 flex-col overflow-hidden shadow-sm sm:mx-4 sm:rounded-md sm:border sm:border-gray-200 sm:dark:border-gray-700"
   >
     <div
       class="flex bg-gray-50 text-center text-xs font-bold whitespace-nowrap text-gray-700 uppercase dark:bg-gray-700 dark:text-gray-400"
@@ -325,7 +776,7 @@
         >
           <div
             class="absolute top-0 bottom-0 left-0 w-0.5"
-            [ngClass]="item.type === 'BUY' ? 'bg-green-500' : 'bg-red-500'"
+            [ngClass]="rowAccentClass(item.type)"
           ></div>
           <div class="flex min-w-0 flex-1 items-center gap-2 p-2">
             <app-stock-icon [stockId]="item.vendorCode" variant="md" />
@@ -404,16 +855,35 @@
     </cdk-virtual-scroll-viewport>
   </div>
   <div
-    class="mt-4 flex justify-center gap-6 px-1 text-sm text-gray-500 dark:text-gray-400"
+    class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 px-1 text-sm text-gray-500 dark:text-gray-400"
   >
-    <span class="flex items-center gap-1.5">
-      <span class="inline-block h-4 w-0.5 bg-green-500"></span>
-      BUY
-    </span>
-    <span class="flex items-center gap-1.5">
-      <span class="inline-block h-4 w-0.5 bg-red-500"></span>
-      SELL
-    </span>
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-green-500"></span>Buy</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-red-500"></span>Sell</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-blue-600"></span>Dividend</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-green-600"></span>Bonus</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-yellow-500"></span>Split</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-purple-600"></span>Rights</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-red-600"></span>Buyback</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-cyan-500"></span>Merger</span
+    >
+    <span class="flex items-center gap-1.5"
+      ><span class="inline-block h-4 w-0.5 bg-gray-600"></span>Delisting</span
+    >
   </div>
   } @else {
   <div
@@ -505,6 +975,13 @@
       </div>
     </div>
   </div>
+
+  <!-- Merger Wizard -->
+  <app-merger-wizard
+    [open]="showMergerWizard()"
+    (closed)="showMergerWizard.set(false)"
+    (saved)="showMergerWizard.set(false)"
+  />
 
   <!-- Edit Transaction Drawer -->
   <app-transaction-drawer

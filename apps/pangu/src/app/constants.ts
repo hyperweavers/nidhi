@@ -60,6 +60,14 @@ export const Constants = {
       'https://etapi.indiatimes.com/charts/peercharts?datatype=intraday&scripcodetype=company&exchangeid=50&scripcode=',
     STOCK_HISTORIC_PEER_CHART:
       'https://etapi.indiatimes.com/charts/peercharts?scripcodetype=company&exchangeid=50&',
+    CORPORATE_DIVIDEND:
+      'https://etmarketsapis.indiatimes.com/ET_Stats/v2/dividendnew',
+    CORPORATE_BONUS:
+      'https://etmarketsapis.indiatimes.com/ET_Stats/v2/bonusnew',
+    CORPORATE_SPLIT:
+      'https://etmarketsapis.indiatimes.com/ET_Stats/v2/splitnew',
+    CORPORATE_RIGHTS:
+      'https://etmarketsapis.indiatimes.com/ET_Stats/v2/rightnew',
   },
   settings: {
     THEME: 'theme',

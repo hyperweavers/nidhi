@@ -14,6 +14,7 @@ import { Direction, ExchangeName } from '../../models/market';
 import { Stock } from '../../models/stock';
 import { WatchList, WatchListStock } from '../../models/watch-list';
 import { MarketService } from '../../services/core/market.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { PortfolioService } from '../../services/portfolio.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { WatchListPage } from './watch-list.page';
@@ -123,6 +124,13 @@ describe('WatchListPage', () => {
     await TestBed.configureTestingModule({
       imports: [WatchListPage],
       providers: [
+        {
+          provide: DashboardService,
+          useValue: {
+            getHoldingTwrrs$: () => of(new Map()),
+            getPortfolioTwrr$: () => of(undefined),
+          },
+        },
         provideRouter([]),
         { provide: WatchListService, useValue: watchListService },
         { provide: MarketService, useValue: marketService },

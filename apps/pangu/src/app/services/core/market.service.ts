@@ -58,6 +58,14 @@ import {
 } from '../../models/market';
 import { Quote, Stock } from '../../models/stock';
 import {
+  EtBonusRow,
+  EtCorporateActions,
+  EtCorporatePage,
+  EtDividendRow,
+  EtRightsRow,
+  EtSplitRow,
+} from '../../models/vendor/et-corporate';
+import {
   BsResponse,
   CfResponse,
   DraftIpoResponse,
@@ -898,6 +906,68 @@ export class MarketService {
       cf: this.http.get<CfResponse>(
         `${base}/GetCompanyCashFlowInCurrencyFormat.json?currencyformat=crores&noofyears=0&companyid=${companyId}${typeParam}`,
       ),
+    });
+  }
+
+  /**
+   * Corporate actions (last 1y + upcoming) for many companies in
+   * one batched POST per event type. A failing endpoint yields []
+   * for that type instead of failing the whole sync.
+   */
+  public getCorporateActions(
+    companyIds: string[],
+  ): Observable<EtCorporateActions> {
+    const empty: EtCorporateActions = {
+      dividend: [],
+      bonus: [],
+      split: [],
+      rights: [],
+    };
+
+    if (!companyIds.length) {
+      return of(empty);
+    }
+
+    const fetchAll = <T>(url: string): Observable<T[]> => {
+      const fetchPage = (pageNo: number, acc: T[]): Observable<T[]> =>
+        this.http
+          .post<EtCorporatePage<T>>(url, {
+            filterValue: companyIds,
+            filterType: 'company',
+            duration: 'default',
+            pageNo,
+            marketcap: 'All',
+            pageSize: 500,
+          })
+          .pipe(
+            catchError(() =>
+              of({
+                searchresult: [],
+                pagesummary: {
+                  totalRecords: 0,
+                  totalpages: 0,
+                  pagesize: 500,
+                  pageno: pageNo,
+                },
+              } as EtCorporatePage<T>),
+            ),
+            switchMap(({ searchresult, pagesummary }) => {
+              const merged = [...acc, ...(searchresult ?? [])];
+
+              return pageNo < (pagesummary?.totalpages || 0)
+                ? fetchPage(pageNo + 1, merged)
+                : of(merged);
+            }),
+          );
+
+      return fetchPage(1, []);
+    };
+
+    return forkJoin({
+      dividend: fetchAll<EtDividendRow>(Constants.api.CORPORATE_DIVIDEND),
+      bonus: fetchAll<EtBonusRow>(Constants.api.CORPORATE_BONUS),
+      split: fetchAll<EtSplitRow>(Constants.api.CORPORATE_SPLIT),
+      rights: fetchAll<EtRightsRow>(Constants.api.CORPORATE_RIGHTS),
     });
   }
 

@@ -195,26 +195,29 @@ describe('DashboardService', () => {
 
       expect(kpi.cards.length).toBeGreaterThan(0);
 
-      const portfolioCard = kpi.cards.find((c) => c.id === 'portfolio.day');
+      const portfolioCard = kpi.cards.find((c) => c.id === 'portfolio');
       expect(portfolioCard).toBeTruthy();
-      expect(portfolioCard?.title).toBe('Portfolio');
+      expect(portfolioCard?.title).toBe('Portfolio (2)');
+      expect(portfolioCard?.investment).toBe(66860);
+      expect(portfolioCard?.sections?.map((sec) => sec.label)).toEqual(
+        expect.arrayContaining(['Day', 'Total']),
+      );
 
       const niftyCard = kpi.cards.find((c) => c.title === 'Nifty 50');
-      expect(niftyCard).toBeTruthy();
       expect(niftyCard?.value).toBe(22000);
-
+      expect(niftyCard?.exchange).toBe(ExchangeName.NSE);
       const sensexCard = kpi.cards.find((c) => c.title === 'BSE Sensex');
-      expect(sensexCard).toBeTruthy();
       expect(sensexCard?.value).toBe(72000);
+      expect(sensexCard?.exchange).toBe(ExchangeName.BSE);
     });
 
-    it('should include both portfolio-day and portfolio-total cards', async () => {
+    it('should include both Day and Total sections in the portfolio card', async () => {
       const kpi = await firstValueFrom(service.kpi$.pipe(timeout(3000)));
-      const dayCard = kpi.cards.find((c) => c.id === 'portfolio.day');
-      const totalCard = kpi.cards.find((c) => c.id === 'portfolio.total');
+      const portfolioCard = kpi.cards.find((c) => c.id === 'portfolio');
+      const labels = portfolioCard?.sections?.map((sec) => sec.label);
 
-      expect(dayCard).toBeTruthy();
-      expect(totalCard).toBeTruthy();
+      expect(labels).toContain('Day');
+      expect(labels).toContain('Total');
     });
   });
 
@@ -283,6 +286,36 @@ describe('DashboardService', () => {
 
       const data = await firstValueFrom(
         service.getPortfolioChart(Period.ONE_DAY).pipe(timeout(3000)),
+      );
+      expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
+    });
+
+    it('should emit empty chart data instead of erroring when the peer chart fetch fails', async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          DashboardService,
+          {
+            provide: MarketService,
+            useValue: {
+              getMainIndices: jest.fn().mockReturnValue(of([])),
+              getIntraDayPeerChart: jest.fn().mockReturnValue(of([])),
+              getHistoricPeerChart: jest
+                .fn()
+                .mockReturnValue(throwError(() => new Error('down'))),
+              getHistoricalChart: jest.fn().mockReturnValue(of([])),
+            },
+          },
+          {
+            provide: PortfolioService,
+            useValue: { portfolio$: of(mockPortfolio) },
+          },
+        ],
+      });
+      service = TestBed.inject(DashboardService);
+
+      const data = await firstValueFrom(
+        service.getPortfolioChart(Period.ONE_WEEK).pipe(timeout(3000)),
       );
       expect(data).toEqual({ portfolio: [], nifty: [], sensex: [] });
     });
@@ -1163,6 +1196,22 @@ describe('DashboardService', () => {
       return mockChartService;
     }
 
+    it('should emit empty instead of erroring when the peer chart fetch fails', async () => {
+      const mockChartService = createTotalReturnService(
+        mockPortfolio,
+        totalReturnPeerData,
+      );
+      mockChartService.getHistoricPeerChart.mockReturnValue(
+        throwError(() => new Error('down')),
+      );
+
+      await expect(
+        firstValueFrom(
+          service.getTotalReturnChart(Period.ONE_WEEK).pipe(timeout(3000)),
+        ),
+      ).resolves.toEqual([]);
+    });
+
     it('should return empty when there is no portfolio', async () => {
       createTotalReturnService(
         null as unknown as Portfolio,
@@ -1472,6 +1521,267 @@ describe('DashboardService', () => {
     });
   });
 
+  describe('TWRR observables', () => {
+    beforeEach(() => {
+      const daysAgo = (n: number): string =>
+        new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+      (mockMarketService.getHistoricPeerChart as jest.Mock).mockReturnValue(
+        of([
+          {
+            symbol: 'RELIANCE',
+            data: [
+              { time: daysAgo(50), value: 100 },
+              { time: daysAgo(10), value: 110 },
+            ],
+          },
+        ]),
+      );
+    });
+
+    it('computes per-holding TWRR keyed by company id', async () => {
+      const twrrs = await firstValueFrom(
+        service.getHoldingTwrrs$().pipe(timeout(3000)),
+      );
+      // Final interval ends at the live quote (2780.5 vs peer 100): 10×2780.5/1000 − 1.
+      expect(twrrs.get('comp-123')).toBeCloseTo(26.805);
+    });
+
+    it('returns undefined portfolio TWRR for a portfolio younger than 30 days', async () => {
+      const original = mockPortfolio.holdings;
+      (mockPortfolio as { holdings: unknown[] }).holdings = [
+        {
+          ...original[0],
+          transactions: [
+            {
+              ...original[0].transactions[0],
+              date: Date.now() - 5 * 86400000,
+            },
+          ],
+        },
+      ];
+      try {
+        const twrr = await firstValueFrom(
+          service.getPortfolioTwrr$().pipe(timeout(3000)),
+        );
+        expect(twrr).toBeUndefined();
+
+        const twrrs = await firstValueFrom(
+          service.getHoldingTwrrs$().pipe(timeout(3000)),
+        );
+        // Per-holding TWRR is still computed (its <30d suppression is a
+        // display-layer rule); only the portfolio figure is withheld.
+        expect(twrrs.has('comp-123')).toBe(true);
+      } finally {
+        (mockPortfolio as { holdings: unknown[] }).holdings = original;
+      }
+    });
+
+    it('computes portfolio TWRR', async () => {
+      const twrr = await firstValueFrom(
+        service.getPortfolioTwrr$().pipe(timeout(3000)),
+      );
+      expect(twrr).toBeCloseTo(26.805);
+    });
+
+    it('returns undefined when no holding has a chart symbol', async () => {
+      const original = mockPortfolio.holdings;
+      (mockPortfolio as { holdings: unknown[] }).holdings = [
+        { vendorCode: { etm: {} }, transactions: [] },
+      ];
+      try {
+        const twrr = await firstValueFrom(
+          service.getPortfolioTwrr$().pipe(timeout(3000)),
+        );
+        expect(twrr).toBeUndefined();
+        const twrrs = await firstValueFrom(
+          service.getHoldingTwrrs$().pipe(timeout(3000)),
+        );
+        expect(twrrs.size).toBe(0);
+      } finally {
+        (mockPortfolio as { holdings: unknown[] }).holdings = original;
+      }
+    });
+
+    it('falls back to undefined when the peer chart fetch fails', async () => {
+      (mockMarketService.getHistoricPeerChart as jest.Mock).mockReturnValue(
+        throwError(() => new Error('down')),
+      );
+      const twrr = await firstValueFrom(
+        service.getPortfolioTwrr$().pipe(timeout(3000)),
+      );
+      expect(twrr).toBeUndefined();
+    });
+
+    it('skips holdings without a peer series', async () => {
+      const original = mockPortfolio.holdings;
+      (mockPortfolio as { holdings: unknown[] }).holdings = [
+        {
+          ...original[0],
+          vendorCode: { etm: { primary: 'no-peer', chart: 'NOPE' } },
+        },
+        { vendorCode: { etm: {} }, transactions: original[0].transactions },
+        { vendorCode: { etm: { primary: 'no-tx', chart: 'NOTX' } } },
+      ];
+      try {
+        const twrrs = await firstValueFrom(
+          service.getHoldingTwrrs$().pipe(timeout(3000)),
+        );
+        expect(twrrs.size).toBe(0);
+      } finally {
+        (mockPortfolio as { holdings: unknown[] }).holdings = original;
+      }
+    });
+
+    it('kpi$ TWRR card points down for negative TWRR', async () => {
+      const daysAgo = (n: number): string =>
+        new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+      (mockMarketService.getHistoricPeerChart as jest.Mock).mockReturnValue(
+        of([
+          {
+            symbol: 'RELIANCE',
+            data: [
+              { time: daysAgo(50), value: 3000 },
+              { time: daysAgo(10), value: 2900 },
+            ],
+          },
+        ]),
+      );
+      const kpi = await firstValueFrom(service.kpi$.pipe(timeout(3000)));
+      const section = kpi.cards
+        .find((c) => c.id === 'portfolio')
+        ?.sections?.find((sec) => sec.label === 'TWRR (5Y)');
+      expect(section?.change?.direction).toBe(Direction.DOWN);
+      expect(section?.change?.percentage).toBeLessThan(0);
+    });
+
+    it('returns empty TWRR when the peer chart has no data', async () => {
+      (mockMarketService.getHistoricPeerChart as jest.Mock).mockReturnValue(
+        of([]),
+      );
+      const twrrs = await firstValueFrom(
+        service.getHoldingTwrrs$().pipe(timeout(3000)),
+      );
+      expect(twrrs.size).toBe(0);
+      const twrr = await firstValueFrom(
+        service.getPortfolioTwrr$().pipe(timeout(3000)),
+      );
+      expect(twrr).toBeUndefined();
+    });
+
+    it('returns empty TWRR map when peer series have no points', async () => {
+      (mockMarketService.getHistoricPeerChart as jest.Mock).mockReturnValue(
+        of([{ symbol: 'RELIANCE', data: [] }]),
+      );
+      const twrrs = await firstValueFrom(
+        service.getHoldingTwrrs$().pipe(timeout(3000)),
+      );
+      expect(twrrs.size).toBe(0);
+    });
+
+    it('kpi$ includes a TWRR card when computable', async () => {
+      const kpi = await firstValueFrom(service.kpi$.pipe(timeout(3000)));
+      const section = kpi.cards
+        .find((c) => c.id === 'portfolio')
+        ?.sections?.find((sec) => sec.label === 'TWRR (5Y)');
+      expect(section).toBeTruthy();
+      expect(section?.change?.percentage).toBeCloseTo(2680.5);
+    });
+  });
+
+  describe('kpi$ xirr card', () => {
+    it('includes an XIRR card when portfolio xirr is defined', async () => {
+      (mockPortfolio as unknown as { xirr?: number }).xirr = 0.25;
+      try {
+        const kpi = await firstValueFrom(service.kpi$.pipe(timeout(3000)));
+        const section = kpi.cards
+          .find((c) => c.id === 'portfolio')
+          ?.sections?.find((sec) => sec.label === 'XIRR');
+        expect(section).toBeTruthy();
+        expect(section?.change?.percentage).toBe(25);
+      } finally {
+        delete (mockPortfolio as unknown as { xirr?: number }).xirr;
+      }
+    });
+
+    it('omits the XIRR card when xirr is undefined', async () => {
+      const kpi = await firstValueFrom(service.kpi$.pipe(timeout(3000)));
+      expect(
+        kpi.cards.some((c) => c.sections?.some((sec) => sec.label === 'XIRR')),
+      ).toBe(false);
+    });
+  });
+
+  describe('calculatePortfolioChangeAtDate (private)', () => {
+    const buyHolding = {
+      id: 'h1',
+      name: 'RELIANCE',
+      vendorCode: { etm: { chart: 'RELIANCE' } },
+      transactions: [
+        {
+          id: 'tx1',
+          type: TransactionType.BUY,
+          date: 1000,
+          quantity: 10,
+          price: 2500,
+          charges: 0,
+        },
+      ],
+    } as unknown as Holding;
+
+    it('values holdings at the given date prices', () => {
+      const result = (service as any).calculatePortfolioChangeAtDate(
+        [buyHolding],
+        2000,
+        new Map([['RELIANCE', 2600]]),
+      );
+      expect(result).toBeCloseTo(4);
+    });
+
+    it('counts investment but no value when the symbol is missing', () => {
+      const noSymbol = {
+        ...buyHolding,
+        vendorCode: { etm: {} },
+      } as unknown as Holding;
+      const result = (service as any).calculatePortfolioChangeAtDate(
+        [noSymbol],
+        2000,
+        new Map([['RELIANCE', 2600]]),
+      );
+      expect(result).toBe(-100);
+    });
+
+    it('falls back to zero price when the symbol is absent from the map', () => {
+      const result = (service as any).calculatePortfolioChangeAtDate(
+        [buyHolding],
+        2000,
+        new Map(),
+      );
+      expect(result).toBe(-100);
+    });
+
+    it('returns 0 when nothing was held at the date', () => {
+      const result = (service as any).calculatePortfolioChangeAtDate(
+        [buyHolding],
+        500,
+        new Map([['RELIANCE', 2600]]),
+      );
+      expect(result).toBe(0);
+    });
+  });
+
+  describe('getPortfolioComposition entries', () => {
+    it('includes rupees, secondary text and counts per entry', async () => {
+      const composition = await firstValueFrom(
+        service.getPortfolioComposition().pipe(timeout(3000)),
+      );
+      expect(composition.stockEntries?.length).toBeGreaterThan(0);
+      expect(composition.stockEntries?.[0].valueInr).toBeGreaterThan(0);
+      expect(composition.sectorEntries?.[0].secondary).toContain('stocks');
+      expect(composition.marketCapEntries?.[0].count).toBeGreaterThan(0);
+      expect(composition.marketCapEntries?.[0].secondary).toContain('stocks');
+    });
+  });
+
   describe('calculatePortfolioWeight (private)', () => {
     it('should sort holdings by marketValue descending', () => {
       const holdings = [
@@ -1510,6 +1820,49 @@ describe('DashboardService', () => {
       const result = (service as any).calculatePortfolioWeight(holdings, 500);
       expect(result.stocks).toEqual(['Valid']);
       expect(result.stocks).not.toContain('Undefined');
+    });
+  });
+
+  describe('top-5 composition with Others', () => {
+    it('keeps top 5 stocks and aggregates the rest into Others', () => {
+      const holdings = [700, 600, 500, 400, 300, 200, 100].map(
+        (marketValue, i) => ({ name: `S${i + 1}`, marketValue }) as Holding,
+      );
+      const result = (service as any).calculatePortfolioWeight(holdings, 2800);
+      expect(result.stocks).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'Others']);
+      expect(result.weight[5]).toBeCloseTo(((200 + 100) / 2800) * 100, 2);
+      expect(result.others).toEqual([
+        expect.objectContaining({
+          label: 'S6',
+          value: expect.closeTo((200 / 2800) * 100, 2),
+        }),
+        expect.objectContaining({
+          label: 'S7',
+          value: expect.closeTo((100 / 2800) * 100, 2),
+        }),
+      ]);
+    });
+
+    it('keeps top 5 sectors and aggregates the rest into Others', () => {
+      const holdings = [600, 500, 400, 300, 200, 100].map(
+        (marketValue, i) =>
+          ({
+            name: `H${i + 1}`,
+            marketValue,
+            details: { sector: { id: String(i), name: `Sector${i + 1}` } },
+          }) as unknown as Holding,
+      );
+      const result = (service as any).calculateSectorWeight(holdings, 2100);
+      expect(result.sectors).toEqual([
+        'Sector1',
+        'Sector2',
+        'Sector3',
+        'Sector4',
+        'Sector5',
+        'Others',
+      ]);
+      expect(result.others).toHaveLength(1);
+      expect(result.others[0].label).toBe('Sector6');
     });
   });
 

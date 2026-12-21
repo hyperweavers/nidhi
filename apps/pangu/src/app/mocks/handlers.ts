@@ -162,6 +162,38 @@ export const handlers = [
     });
   }),
 
+  http.post(Constants.api.CORPORATE_DIVIDEND, async () => {
+    await delay(50);
+    return HttpResponse.json({
+      searchresult: [],
+      pagesummary: { totalRecords: 0, totalpages: 0, pagesize: 500, pageno: 1 },
+    });
+  }),
+
+  http.post(Constants.api.CORPORATE_BONUS, async () => {
+    await delay(50);
+    return HttpResponse.json({
+      searchresult: [],
+      pagesummary: { totalRecords: 0, totalpages: 0, pagesize: 500, pageno: 1 },
+    });
+  }),
+
+  http.post(Constants.api.CORPORATE_SPLIT, async () => {
+    await delay(50);
+    return HttpResponse.json({
+      searchresult: [],
+      pagesummary: { totalRecords: 0, totalpages: 0, pagesize: 500, pageno: 1 },
+    });
+  }),
+
+  http.post(Constants.api.CORPORATE_RIGHTS, async () => {
+    await delay(50);
+    return HttpResponse.json({
+      searchresult: [],
+      pagesummary: { totalRecords: 0, totalpages: 0, pagesize: 500, pageno: 1 },
+    });
+  }),
+
   http.post(Constants.api.SCREENER, async ({ request }) => {
     await delay(50);
     const body = (await request.json()) as {

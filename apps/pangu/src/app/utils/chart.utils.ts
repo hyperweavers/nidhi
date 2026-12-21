@@ -158,6 +158,31 @@ export class ChartUtils {
     });
   }
 
+  private static readonly fixedLightPalette = [
+    '#2563eb',
+    '#16a34a',
+    '#eab308',
+    '#9333ea',
+    '#dc2626',
+  ];
+  private static readonly fixedDarkPalette = [
+    '#60a5fa',
+    '#4ade80',
+    '#facc15',
+    '#c084fc',
+    '#f87171',
+  ];
+
+  /** Deterministic Tailwind-palette colours per rank (stable across loads). */
+  public static fixedChartColors(count: number, theme: ColorScheme): string[] {
+    const palette =
+      theme === ColorScheme.LIGHT
+        ? ChartUtils.fixedLightPalette
+        : ChartUtils.fixedDarkPalette;
+
+    return Array.from({ length: count }, (_, i) => palette[i % palette.length]);
+  }
+
   public static generateChartColors(
     count: number,
     theme: ColorScheme,

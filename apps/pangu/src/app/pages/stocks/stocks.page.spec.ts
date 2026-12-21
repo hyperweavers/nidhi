@@ -16,6 +16,7 @@ import { ColorScheme } from '../../models/settings';
 import { Stock } from '../../models/stock';
 import { MarketService } from '../../services/core/market.service';
 import { SettingsService } from '../../services/core/settings.service';
+import { DashboardService } from '../../services/dashboard.service';
 import { PortfolioService } from '../../services/portfolio.service';
 import { WatchListService } from '../../services/watch-list.service';
 import { StocksPage } from './stocks.page';
@@ -209,6 +210,13 @@ describe('StocksPage', () => {
     await TestBed.configureTestingModule({
       imports: [StocksPage],
       providers: [
+        {
+          provide: DashboardService,
+          useValue: {
+            getHoldingTwrrs$: () => of(new Map()),
+            getPortfolioTwrr$: () => of(undefined),
+          },
+        },
         { provide: MarketService, useValue: {} },
         { provide: SettingsService, useValue: {} },
         { provide: LOGGER, useValue: loggerMock },
@@ -838,6 +846,13 @@ describe('StocksPage', () => {
         imports: [StocksPage],
         providers: [
           {
+            provide: DashboardService,
+            useValue: {
+              getHoldingTwrrs$: () => of(new Map()),
+              getPortfolioTwrr$: () => of(undefined),
+            },
+          },
+          {
             provide: MarketService,
             useValue: {
               marketStatus$: marketStatusSubject,
@@ -993,6 +1008,13 @@ describe('StocksPage portfolio holding', () => {
     await TestBed.configureTestingModule({
       imports: [StocksPage],
       providers: [
+        {
+          provide: DashboardService,
+          useValue: {
+            getHoldingTwrrs$: () => of(new Map()),
+            getPortfolioTwrr$: () => of(undefined),
+          },
+        },
         {
           provide: MarketService,
           useValue: {

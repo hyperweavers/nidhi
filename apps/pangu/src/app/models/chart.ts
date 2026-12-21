@@ -18,6 +18,18 @@ export interface PeerChartData {
   data: ChartData[];
 }
 
+export interface CompositionEntry {
+  label: string;
+  /** Weight percent (0–100). */
+  value: number;
+  /** Absolute ₹ value. */
+  valueInr: number;
+  /** Small secondary text (sector name for stocks, stock count for sectors/caps). */
+  secondary: string;
+  /** Number of stocks represented. */
+  count: number;
+}
+
 export interface PortfolioPerformanceChartData {
   portfolio: ChartData[];
   nifty: ChartData[];

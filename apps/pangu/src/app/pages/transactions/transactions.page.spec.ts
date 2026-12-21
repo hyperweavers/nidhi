@@ -11,6 +11,7 @@ import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { LOGGER } from '@nidhi/shared-logger';
 import { BehaviorSubject, of } from 'rxjs';
 
+import { PendingCorporateEvent } from '../../models/corporate-action';
 import { Direction } from '../../models/market';
 import {
   Holding,
@@ -18,6 +19,7 @@ import {
   TransactionEditContext,
   TransactionType,
 } from '../../models/portfolio';
+import { CorporateActionService } from '../../services/core/corporate-action.service';
 import { MarketService } from '../../services/core/market.service';
 import { StorageService } from '../../services/core/storage.service';
 import {
@@ -165,6 +167,14 @@ describe('TransactionsPage', () => {
         provideHttpClientTesting(),
         { provide: LOGGER, useFactory: loggerStub },
         { provide: MarketService, useFactory: marketServiceStub },
+        {
+          provide: CorporateActionService,
+          useValue: {
+            refreshNow: jest.fn().mockResolvedValue(undefined),
+            rejectEvent: jest.fn().mockResolvedValue(undefined),
+            applyEvent: jest.fn().mockResolvedValue(undefined),
+          },
+        },
         { provide: StorageService, useFactory: storageServiceStub },
         { provide: Router, useFactory: routerStub },
         {
@@ -490,6 +500,14 @@ describe('TransactionsPage', () => {
           { provide: LOGGER, useFactory: loggerStub },
           { provide: StorageService, useFactory: storageServiceStub },
           { provide: MarketService, useFactory: marketServiceStub },
+          {
+            provide: CorporateActionService,
+            useValue: {
+              refreshNow: jest.fn().mockResolvedValue(undefined),
+              rejectEvent: jest.fn().mockResolvedValue(undefined),
+              applyEvent: jest.fn().mockResolvedValue(undefined),
+            },
+          },
           { provide: Router, useFactory: routerStub },
           {
             provide: ActivatedRoute,
@@ -529,6 +547,14 @@ describe('TransactionsPage', () => {
           { provide: LOGGER, useFactory: loggerStub },
           { provide: StorageService, useFactory: storageServiceStub },
           { provide: MarketService, useFactory: marketServiceStub },
+          {
+            provide: CorporateActionService,
+            useValue: {
+              refreshNow: jest.fn().mockResolvedValue(undefined),
+              rejectEvent: jest.fn().mockResolvedValue(undefined),
+              applyEvent: jest.fn().mockResolvedValue(undefined),
+            },
+          },
           { provide: Router, useFactory: routerStub },
           {
             provide: ActivatedRoute,
@@ -835,6 +861,14 @@ describe('TransactionsPage', () => {
           provideHttpClientTesting(),
           { provide: LOGGER, useFactory: loggerStub },
           { provide: MarketService, useFactory: marketServiceStub },
+          {
+            provide: CorporateActionService,
+            useValue: {
+              refreshNow: jest.fn().mockResolvedValue(undefined),
+              rejectEvent: jest.fn().mockResolvedValue(undefined),
+              applyEvent: jest.fn().mockResolvedValue(undefined),
+            },
+          },
           { provide: StorageService, useValue: delayedStorage },
           { provide: Router, useFactory: routerStub },
           {
@@ -920,6 +954,548 @@ describe('TransactionsPage', () => {
           queryParams: { filter: 'buy', search: 'reliance' },
         }),
       );
+    });
+  });
+
+  describe('corporate action suggestions', () => {
+    const dividendEvent: PendingCorporateEvent = {
+      key: 'dividend:2026-11-12:19',
+      source: 'et',
+      section: 'dividend',
+      exDate: '2026-11-12',
+      dividendPerShare: 19,
+      eligibleQuantity: 10,
+      status: 'pending',
+      firstSeenAt: 0,
+    };
+    const bonusEvent: PendingCorporateEvent = {
+      key: 'bonus:2026-11-20:1:1',
+      source: 'et',
+      section: 'bonus',
+      exDate: '2026-11-20',
+      recordDate: '2026-11-20',
+      ratioExisting: 1,
+      ratioOffered: 1,
+      status: 'pending',
+      firstSeenAt: 0,
+    };
+    const rightsEvent: PendingCorporateEvent = {
+      key: 'rights:2026-11-27:1:15',
+      source: 'et',
+      section: 'rights',
+      exDate: '2026-11-27',
+      recordDate: '2026-11-27',
+      ratioExisting: 15,
+      ratioOffered: 1,
+      faceValueOffered: 10,
+      rightsPremium: 1247,
+      status: 'pending',
+      firstSeenAt: 0,
+    };
+
+    beforeEach(fakeAsync(() => {
+      createComponent();
+      detectChangesAndTick();
+    }));
+
+    it('labels every transaction type', () => {
+      expect(component.typeLabel(TransactionType.BUY)).toBe('Buy');
+      expect(component.typeLabel(TransactionType.DIVIDEND)).toBe('Dividend');
+      expect(component.typeLabel(TransactionType.RIGHTS_SELL)).toBe(
+        'Rights Sell',
+      );
+      expect(component.typeLabel(TransactionType.DELISTING_WRITEOFF)).toBe(
+        'Delisting Write-off',
+      );
+      expect(component.rowAccentClass(TransactionType.BUY)).toBe(
+        'bg-green-500',
+      );
+      expect(component.rowAccentClass(TransactionType.SELL)).toBe('bg-red-500');
+      expect(component.rowAccentClass(TransactionType.BONUS)).toBe(
+        'bg-green-600',
+      );
+    });
+
+    it('computes eligibility before ex-date for dividends, on record date otherwise', () => {
+      expect(component.eligibleQuantityFor(mockHolding, dividendEvent)).toBe(
+        10,
+      );
+      const earlyEvent = { ...dividendEvent, exDate: '2020-01-01' };
+      expect(component.eligibleQuantityFor(mockHolding, earlyEvent)).toBe(0);
+    });
+
+    it('describes dividend, bonus and rights suggestions in plain words', () => {
+      expect(component.describeEvent(mockHolding, dividendEvent)).toContain(
+        '₹19 per share',
+      );
+      expect(component.describeEvent(mockHolding, bonusEvent)).toContain(
+        'extra shares',
+      );
+      expect(component.describeEvent(mockHolding, rightsEvent)).toContain(
+        '₹1257',
+      );
+    });
+
+    it('describes a split suggestion', () => {
+      const splitEvent: PendingCorporateEvent = {
+        key: 'split:2026-11-25:5',
+        source: 'et',
+        section: 'split',
+        exDate: '2026-11-25',
+        recordDate: '2026-11-25',
+        oldFaceValue: 10,
+        newFaceValue: 2,
+        status: 'pending',
+        firstSeenAt: 0,
+      };
+      expect(component.describeEvent(mockHolding, splitEvent)).toContain(
+        '1 share becomes 5',
+      );
+      component.openApply({ holding: mockHolding, event: splitEvent });
+      expect(component.applyQuantity()).toBe(0);
+    });
+
+    it('applyPending applies a rights subscription', async () => {
+      component.openApply({ holding: mockHolding, event: rightsEvent });
+      component.applyQuantity.set(10);
+      component.applyPrice.set(1257);
+      component.applyDate.set(
+        component.todayDate.split('-').reverse().join('/'),
+      );
+      await component.applyPending({
+        holding: mockHolding,
+        event: rightsEvent,
+      });
+      expect(component.applyError()).toBe('');
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('applyPending applies a bonus', async () => {
+      component.openApply({ holding: mockHolding, event: bonusEvent });
+      component.applyQuantity.set(10);
+      component.applyDate.set('20/11/2026');
+      await component.applyPending({
+        holding: mockHolding,
+        event: bonusEvent,
+      });
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('openApply prefills dividend form from the event', () => {
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      expect(component.applyDate()).toBe('12/11/2026');
+      expect(component.applyQuantity()).toBe(10);
+      expect(component.applyPrice()).toBe(19);
+      expect(component.applyAmount()).toBe(190);
+    });
+
+    it('openApply prefills rights subscription with the verified price hint', () => {
+      component.openApply({ holding: mockHolding, event: rightsEvent });
+      expect(component.applyRightsOutcome()).toBe('subscribe');
+      expect(component.applyPrice()).toBe(1257);
+      expect(component.applyDate()).toBe(
+        component.todayDate.split('-').reverse().join('/'),
+      );
+    });
+
+    it('applyPending rejects future dates', async () => {
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      component.applyDate.set('01/01/2999');
+      await component.applyPending({
+        holding: mockHolding,
+        event: dividendEvent,
+      });
+      expect(component.applyError()).toContain('future');
+    });
+
+    it('applyPending applies a dividend and clears the form', async () => {
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      component.applyDate.set('12/11/2026');
+      await component.applyPending({
+        holding: mockHolding,
+        event: dividendEvent,
+      });
+      expect(component.applyError()).toBe('');
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('rights lapse rejects without creating a transaction', async () => {
+      component.openApply({ holding: mockHolding, event: rightsEvent });
+      component.applyRightsOutcome.set('lapse');
+      await component.applyPending({
+        holding: mockHolding,
+        event: rightsEvent,
+      });
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('labels merger and default types', () => {
+      expect(component.typeLabel(TransactionType.MERGER_IN)).toBe('Merger In');
+      expect(component.typeLabel(TransactionType.MERGER_OUT)).toBe(
+        'Merger Out',
+      );
+      expect(component.typeLabel('UNKNOWN' as TransactionType)).toBe('Event');
+    });
+
+    it('eligibleQuantityFor falls back to stored quantity without dates', () => {
+      const noDate: PendingCorporateEvent = {
+        ...dividendEvent,
+        exDate: undefined,
+        recordDate: undefined,
+      };
+      expect(component.eligibleQuantityFor(mockHolding, noDate)).toBe(10);
+      expect(
+        component.eligibleQuantityFor(mockHolding, {
+          ...noDate,
+          eligibleQuantity: undefined,
+        }),
+      ).toBe(0);
+    });
+
+    it('describeEvent handles rights without a price hint', () => {
+      const noHint: PendingCorporateEvent = {
+        ...rightsEvent,
+        faceValueOffered: undefined,
+        rightsPremium: undefined,
+      };
+      expect(component.describeEvent(mockHolding, noHint)).toContain(
+        'rights issue:',
+      );
+    });
+
+    it('applyPending rejects a bonus with zero shares', async () => {
+      component.openApply({ holding: mockHolding, event: bonusEvent });
+      component.applyQuantity.set(0);
+      component.applyDate.set('20/11/2026');
+      await component.applyPending({
+        holding: mockHolding,
+        event: bonusEvent,
+      });
+      expect(component.applyError()).toContain('invalid');
+    });
+
+    it('labels all remaining transaction types', () => {
+      const labels: [TransactionType, string][] = [
+        [TransactionType.SELL, 'Sell'],
+        [TransactionType.BONUS, 'Bonus'],
+        [TransactionType.SPLIT, 'Split'],
+        [TransactionType.RIGHTS_SUBSCRIBE, 'Rights Subscribe'],
+        [TransactionType.BUYBACK, 'Buyback'],
+        [TransactionType.DELISTING_EXIT, 'Delisting Exit'],
+      ];
+      for (const [type, label] of labels) {
+        expect(component.typeLabel(type)).toBe(label);
+      }
+    });
+
+    it('pendingEvents$ only emits pending and upcoming suggestions', () => {
+      const withPending = {
+        ...mockHolding,
+        pendingCorporateEvents: [
+          dividendEvent,
+          { ...bonusEvent, key: 'b-applied', status: 'applied' as const },
+          { ...rightsEvent, key: 'r-rejected', status: 'rejected' as const },
+          { ...bonusEvent, key: 'b-upcoming', status: 'upcoming' as const },
+        ],
+      };
+      stocksSubject.next([withPending]);
+      component.pendingEvents$.subscribe((items) => {
+        expect(items.map((i) => i.event.key)).toEqual([
+          'dividend:2026-11-12:19',
+          'b-upcoming',
+        ]);
+      });
+    });
+
+    it('filters dividend transactions with the DIVIDEND filter', fakeAsync(() => {
+      const dividendHolding = {
+        ...mockHolding,
+        transactions: [
+          ...mockHolding.transactions,
+          {
+            id: 'd1',
+            type: TransactionType.DIVIDEND,
+            date: 1730000000000,
+            quantity: 10,
+            price: 19,
+            amount: 190,
+          },
+        ],
+      };
+      stocksSubject.next([dividendHolding]);
+      tick();
+      component.filterTransactions(component.TransactionsFilter.DIVIDEND);
+      tick();
+      component.transactions$.subscribe((items) => {
+        expect(items).toHaveLength(1);
+        expect(items[0].type).toBe(TransactionType.DIVIDEND);
+      });
+    }));
+
+    it('describeEvent returns empty for an unknown section', () => {
+      expect(
+        component.describeEvent(mockHolding, {
+          ...dividendEvent,
+          section: 'unknown' as never,
+        }),
+      ).toBe('');
+    });
+
+    it('applyPending rejects when the epoch itself is in the future', async () => {
+      (component as any).todayDate = '2999-01-01';
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      component.applyDate.set('01/01/2999');
+      await component.applyPending({
+        holding: mockHolding,
+        event: dividendEvent,
+      });
+      expect(component.applyError()).toBe('Date is in future!');
+    });
+
+    it('applyPending rejects a dividend with zero amount', async () => {
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      component.applyAmount.set(0);
+      component.applyPrice.set(0);
+      component.applyDate.set('12/11/2026');
+      await component.applyPending({
+        holding: mockHolding,
+        event: dividendEvent,
+      });
+      expect(component.applyError()).toContain('invalid');
+    });
+
+    it('rejectPending is a no-op without a holding id', async () => {
+      await component.rejectPending({
+        holding: { ...mockHolding, id: undefined },
+        event: dividendEvent,
+      });
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('describeEvent tolerates missing dividend and split fields', () => {
+      expect(
+        component.describeEvent(mockHolding, {
+          ...dividendEvent,
+          dividendPerShare: undefined,
+          exDate: undefined,
+        }),
+      ).toContain('₹0 per share');
+      expect(
+        component.describeEvent(mockHolding, {
+          key: 'split:x:1',
+          source: 'et',
+          section: 'split',
+          status: 'pending',
+          firstSeenAt: 0,
+        }),
+      ).toContain('--');
+    });
+
+    it('openApply prefills bonus shares from entitlement', () => {
+      component.openApply({ holding: mockHolding, event: bonusEvent });
+      expect(component.applyQuantity()).toBe(10);
+      expect(component.applyDate()).toBe('20/11/2026');
+    });
+
+    it('applyPending applies a rights sale', async () => {
+      component.openApply({ holding: mockHolding, event: rightsEvent });
+      component.applyRightsOutcome.set('sell');
+      component.applyQuantity.set(10);
+      component.applyAmount.set(195);
+      component.applyDate.set(
+        component.todayDate.split('-').reverse().join('/'),
+      );
+      await component.applyPending({
+        holding: mockHolding,
+        event: rightsEvent,
+      });
+      expect(component.applyError()).toBe('');
+      expect(component.selectedApplyKey()).toBe('');
+    });
+
+    it('accordion helpers page through pending suggestions', () => {
+      const items = [
+        { holding: mockHolding, event: dividendEvent },
+        { holding: mockHolding, event: bonusEvent },
+        { holding: mockHolding, event: rightsEvent },
+      ];
+      expect(component.pendingCount(items)).toBe(3);
+      expect(component.suggestionIndexLabel(items)).toBe('1 of 3');
+      component.nextPendingItem(items);
+      expect(component.suggestionIndexLabel(items)).toBe('2 of 3');
+      component.nextPendingItem(items);
+      component.nextPendingItem(items);
+      expect(component.suggestionIndexLabel(items)).toBe('3 of 3');
+      component.prevPendingItem(items);
+      expect(component.currentPendingItem(items)?.event).toBe(bonusEvent);
+      component.toggleSuggestionsExpanded();
+      expect(component.showSuggestions()).toBe(true);
+      expect(component.eventTitle(mockHolding, bonusEvent)).toContain(
+        'Bonus shares',
+      );
+      expect(component.upcomingItems(items)).toHaveLength(0);
+    });
+
+    it('typesForFilter maps every filter', () => {
+      const f = component.TransactionsFilter;
+      expect(component.typesForFilter(f.BUY)).toEqual([TransactionType.BUY]);
+      expect(component.typesForFilter(f.RIGHTS)).toEqual([
+        TransactionType.RIGHTS_SUBSCRIBE,
+        TransactionType.RIGHTS_SELL,
+      ]);
+      expect(component.typesForFilter(f.MERGER)).toEqual([
+        TransactionType.MERGER_IN,
+        TransactionType.MERGER_OUT,
+      ]);
+      expect(component.typesForFilter(f.SELL)).toEqual([TransactionType.SELL]);
+      expect(component.typesForFilter(f.DIVIDEND)).toEqual([
+        TransactionType.DIVIDEND,
+      ]);
+      expect(component.typesForFilter(f.BONUS)).toEqual([
+        TransactionType.BONUS,
+      ]);
+      expect(component.typesForFilter(f.SPLIT)).toEqual([
+        TransactionType.SPLIT,
+      ]);
+      expect(component.typesForFilter(f.BUYBACK)).toEqual([
+        TransactionType.BUYBACK,
+      ]);
+      expect(component.typesForFilter(f.DELISTING)).toEqual([
+        TransactionType.DELISTING_EXIT,
+        TransactionType.DELISTING_WRITEOFF,
+      ]);
+      expect(component.typesForFilter(f.ALL)).toBeUndefined();
+    });
+
+    it('assigns a distinct accent colour per event type', () => {
+      expect(component.rowAccentClass(TransactionType.DIVIDEND)).toBe(
+        'bg-blue-600',
+      );
+      expect(component.rowAccentClass(TransactionType.SPLIT)).toBe(
+        'bg-yellow-500',
+      );
+      expect(component.rowAccentClass(TransactionType.RIGHTS_SUBSCRIBE)).toBe(
+        'bg-purple-600',
+      );
+      expect(component.rowAccentClass(TransactionType.RIGHTS_SELL)).toBe(
+        'bg-purple-600',
+      );
+      expect(component.rowAccentClass(TransactionType.BUYBACK)).toBe(
+        'bg-red-600',
+      );
+      expect(component.rowAccentClass(TransactionType.MERGER_IN)).toBe(
+        'bg-cyan-500',
+      );
+      expect(component.rowAccentClass(TransactionType.MERGER_OUT)).toBe(
+        'bg-cyan-500',
+      );
+      expect(component.rowAccentClass(TransactionType.DELISTING_EXIT)).toBe(
+        'bg-gray-600',
+      );
+      expect(component.rowAccentClass(TransactionType.DELISTING_WRITEOFF)).toBe(
+        'bg-gray-600',
+      );
+      expect(component.rowAccentClass('UNKNOWN' as TransactionType)).toBe(
+        'bg-primary-500',
+      );
+    });
+
+    it('accordion helpers handle empty and unknown-section items', () => {
+      expect(component.currentPendingItem([])).toBeUndefined();
+      expect(component.suggestionIndexLabel([])).toBe('0 of 0');
+      expect(
+        component.eventTitle(mockHolding, {
+          ...dividendEvent,
+          section: 'unknown' as never,
+        }),
+      ).toBe(mockHolding.name);
+    });
+
+    it('titles every event section', () => {
+      expect(component.eventTitle(mockHolding, dividendEvent)).toContain(
+        'Dividend',
+      );
+      expect(
+        component.eventTitle(mockHolding, {
+          ...bonusEvent,
+          section: 'split',
+        }),
+      ).toContain('Share split');
+      expect(
+        component.eventTitle(mockHolding, {
+          ...rightsEvent,
+          section: 'rights',
+        }),
+      ).toContain('Rights issue');
+    });
+
+    it('initialises the apply datepicker when the form opens', fakeAsync(() => {
+      stocksSubject.next([
+        {
+          ...mockHolding,
+          pendingCorporateEvents: [dividendEvent],
+        },
+      ]);
+      tick();
+      fixture.detectChanges();
+      component.showSuggestions.set(true);
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+      tick();
+      expect((component as any).applyDatepicker).toBeTruthy();
+      expect(component.applyDate()).toBe('12/11/2026');
+    }));
+
+    it('apply datepicker init tolerates a missing input', fakeAsync(() => {
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      tick();
+      expect((component as any).applyDatepicker).toBeUndefined();
+    }));
+
+    it('reinitialises the apply datepicker for a second item', fakeAsync(() => {
+      stocksSubject.next([
+        {
+          ...mockHolding,
+          pendingCorporateEvents: [dividendEvent, bonusEvent],
+        },
+      ]);
+      tick();
+      fixture.detectChanges();
+      component.showSuggestions.set(true);
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      fixture.detectChanges();
+      tick();
+      const first = (component as any).applyDatepicker;
+      expect(first).toBeTruthy();
+      component.openApply({ holding: mockHolding, event: bonusEvent });
+      fixture.detectChanges();
+      tick();
+      expect((component as any).applyDatepicker).toBeTruthy();
+    }));
+
+    it('apply datepicker init tolerates an invalid current date', fakeAsync(() => {
+      stocksSubject.next([
+        {
+          ...mockHolding,
+          pendingCorporateEvents: [dividendEvent],
+        },
+      ]);
+      tick();
+      fixture.detectChanges();
+      component.showSuggestions.set(true);
+      component.openApply({ holding: mockHolding, event: dividendEvent });
+      fixture.detectChanges();
+      tick();
+      component.applyDate.set('garbage');
+      (component as any).initApplyDatepicker();
+      expect((component as any).applyDatepicker).toBeTruthy();
+    }));
+
+    it('checkCorporateActions toggles its busy flag', async () => {
+      await component.checkCorporateActions();
+      expect(component.checkingCorporateActions()).toBe(false);
     });
   });
 

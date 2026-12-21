@@ -9,6 +9,10 @@ import { from, Observable } from 'rxjs';
 import { v4 as uuid } from 'uuid';
 
 import { db } from '../../db/app.db';
+import {
+  PendingCorporateEvent,
+  PendingEventStatus,
+} from '../../models/corporate-action';
 import { Holding, Transaction } from '../../models/portfolio';
 import { Stock } from '../../models/stock';
 
@@ -85,6 +89,70 @@ export class StorageService {
       } else {
         await db.stocks.update(holdingId, { transactions });
       }
+    }
+  }
+
+  public async setPendingCorporateEvents(
+    holdingId: string,
+    events: PendingCorporateEvent[],
+    syncAt?: number,
+  ): Promise<void> {
+    const stock = await db.stocks.get(holdingId);
+
+    if (stock) {
+      await db.stocks.update(holdingId, {
+        pendingCorporateEvents: events,
+        ...(syncAt ? { lastCorporateSyncAt: syncAt } : {}),
+      });
+    }
+  }
+
+  public async updatePendingEventStatus(
+    holdingId: string,
+    eventKey: string,
+    status: PendingEventStatus,
+    appliedTransactionId?: string,
+  ): Promise<void> {
+    const stock = await db.stocks.get(holdingId);
+
+    if (stock) {
+      await db.stocks.update(holdingId, {
+        pendingCorporateEvents: (stock.pendingCorporateEvents ?? []).map(
+          (event) =>
+            event.key === eventKey
+              ? {
+                  ...event,
+                  status,
+                  ...(appliedTransactionId ? { appliedTransactionId } : {}),
+                }
+              : event,
+        ),
+      });
+    }
+  }
+
+  /** Append the applied transaction and mark its suggestion applied atomically. */
+  public async applyPendingCorporateEvent(
+    holdingId: string,
+    eventKey: string,
+    transaction: Transaction,
+  ): Promise<void> {
+    const stock = await db.stocks.get(holdingId);
+
+    if (stock) {
+      await db.stocks.update(holdingId, {
+        transactions: [...(stock.transactions ?? []), transaction],
+        pendingCorporateEvents: (stock.pendingCorporateEvents ?? []).map(
+          (event) =>
+            event.key === eventKey
+              ? {
+                  ...event,
+                  status: 'applied' as PendingEventStatus,
+                  appliedTransactionId: transaction.id,
+                }
+              : event,
+        ),
+      });
     }
   }
 

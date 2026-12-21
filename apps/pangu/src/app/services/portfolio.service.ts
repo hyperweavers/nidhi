@@ -13,8 +13,13 @@ import { v4 as uuid } from 'uuid';
 
 import { db } from '../db/app.db';
 import { Direction } from '../models/market';
-import { Holding, Portfolio, TransactionType } from '../models/portfolio';
+import { Holding, Portfolio } from '../models/portfolio';
 import { Stock } from '../models/stock';
+import { calculateHoldingState } from '../utils/transaction.utils';
+import {
+  calculateHoldingXirr,
+  calculatePortfolioXirr,
+} from '../utils/xirr.utils';
 import { MarketService } from './core/market.service';
 import { StorageService } from './core/storage.service';
 
@@ -51,22 +56,9 @@ export class PortfolioService {
                     candidate.vendorCode.etm.primary ===
                     storageStock.vendorCode?.etm?.primary,
                 );
-                const quantity =
-                  storageStock.transactions?.reduce(
-                    (a, v) =>
-                      v.type === TransactionType.BUY
-                        ? a + v.quantity
-                        : a - v.quantity,
-                    0,
-                  ) || 0;
-                const investment =
-                  storageStock.transactions?.reduce(
-                    (a, v) =>
-                      v.type === TransactionType.BUY
-                        ? a + v.quantity * v.price + (v.charges || 0)
-                        : a - v.quantity * v.price - (v.charges || 0),
-                    0,
-                  ) || 0;
+                const { quantity, investment } = calculateHoldingState(
+                  storageStock.transactions,
+                );
                 const averagePrice = investment / quantity || 0;
                 const quote = marketStock?.quote?.nse;
                 const totalProfitLossValue = quote
@@ -74,16 +66,26 @@ export class PortfolioService {
                   : 0;
                 const totalProfitLossPercentage =
                   (totalProfitLossValue / investment) * 100 || 0;
+                const marketValue = quote ? quote.price * quantity : 0;
+                const xirr = calculateHoldingXirr({
+                  ...(marketStock ?? storageStock),
+                  transactions: storageStock.transactions || [],
+                  quantity,
+                  marketValue,
+                });
 
                 return {
                   ...(marketStock ?? storageStock),
                   details: storageStock.details ?? marketStock?.details,
                   id: storageStock.id || uuid(),
                   transactions: storageStock.transactions || [],
+                  pendingCorporateEvents: storageStock.pendingCorporateEvents,
+                  lastCorporateSyncAt: storageStock.lastCorporateSyncAt,
                   quantity,
                   averagePrice,
                   investment,
-                  marketValue: quote ? quote.price * quantity : 0,
+                  marketValue,
+                  xirr,
                   totalProfitLoss: quote
                     ? {
                         direction:
@@ -155,6 +157,7 @@ export class PortfolioService {
                 (totalAdvanceValue / totalCount) * 100 || 0;
               const totalDeclinePercentage =
                 (totalDeclineValue / totalCount) * 100 || 0;
+              const xirr = calculatePortfolioXirr(holdings);
 
               return {
                 holdings,
@@ -172,6 +175,7 @@ export class PortfolioService {
                   percentage: totalProfitLossPercentage,
                   value: totalProfitLossValue,
                 },
+                xirr,
                 dayAdvance: {
                   percentage: dayAdvancePercentage,
                   value: dayAdvanceValue,
