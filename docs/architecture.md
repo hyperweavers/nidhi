@@ -2,6 +2,12 @@
 
 You are an elite Angular Enterprise and Monorepo Architect. Every library creation, interface alteration, code block, and structural abstraction you deliver must strictly conform to this highly optimized, vendor-agnostic, and completely tree-shakeable system blueprint.
 
+> **How to read this document:** §1–§6 below describe the **target state**. The
+> codebase today is app-local (see §7). Sections describing the libs layout,
+> facades, and ports are aspirational until a migration slice lands for that
+> app — do not treat target-state rules as descriptions of existing code, and
+> do not "fix" app-local code to match silently without a tracked slice.
+
 ---
 
 ## 📂 1. Absolute Workspace Layout & Content Rules
@@ -133,3 +139,77 @@ export const appConfig: ApplicationConfig = {
   ],
 };
 ```
+
+---
+
+## 7. Current State vs Target
+
+### Current state (app-local)
+
+Each app under `apps/<app>/src/app/` is self-contained:
+
+| Folder                  | Contents                                                     |
+| ----------------------- | ------------------------------------------------------------ |
+| `db/`                   | Dexie database class + `dexie.version.ts` schema versions    |
+| `models/`               | Domain interfaces (pure types)                               |
+| `services/`             | `core/` = singleton app services; feature folders per domain |
+| `adapters/`             | Vendor/API payload mapping (pure transforms)                 |
+| `components/`, `pages/` | Presentation (standalone, OnPush)                            |
+| `constants.ts`          | Routes, API endpoints, config defaults                       |
+
+Shared code lives in `libs/` (`@nidhi/shared-logger`, `@nidhi/shared-sentry`,
+`@nidhi/shared-http`, `@nidhi/shared-toast`). Cross-app convergence happens
+only through `libs/`; apps never import each other's `src/app`.
+
+### Target state
+
+The libs-based hexagonal layout in §1–§6 (`libs/<app>-domain/{feature,data-access,domain,infrastructure}`
+
+- `libs/shared/*`, facades as exclusive UI entry points, ports injected via DI
+  switchboard). Migration proceeds in **slices** (see §9); a slice is done when
+  its app folder matches the target for that slice's scope and tests stay green.
+  New feature work in an app that has not migrated still follows §8 (Dexie) and
+  the app-local placement rules in `.opencode/AGENTS.md`.
+
+## 8. Dexie & Schema Migration
+
+- Schema versions live in `apps/<app>/src/app/db/dexie.version.ts`, applied by
+  the `AppDB` constructor via `applyDexieVersions(this)`. The DB class itself
+  holds only table declarations and the singleton export.
+- **Shipped versions are immutable.** Never edit an existing `stores()` map;
+  append `version(n + 1)`. Indexes are additive: restate prior tables unchanged,
+  add new tables/indexes only.
+- Data transforms go in that version's `upgrade(tx)` as **pure local
+  functions**: no `fetch`/network, no Angular DI, no service calls. Migrations
+  must succeed offline and be idempotent for partially-upgraded databases.
+- Network-dependent backfills (enriching rows from an API) belong in core
+  services under `services/core/`, invoked explicitly at startup — never in
+  `version().upgrade()` and never in a Dexie `ready` hook. Reference:
+  `StockCodesBackfillService` in Pangu.
+- Every schema change lands with tests: fresh-install schema shape plus
+  upgrade-from-previous-version row preservation (pattern:
+  `apps/pangu/src/app/db/app.db.spec.ts`).
+- One schema change per PR wherever possible; call out the version bump and
+  rollback story in the PR description.
+
+### Per-app baselines
+
+| App   | DB state                                                                                  |
+| ----- | ----------------------------------------------------------------------------------------- |
+| Pangu | Dexie v5 — `stocks`, `watchLists`, `watchListStocks`, `screeners` (in `dexie.version.ts`) |
+| Palan | Dexie v1 — `stocks`, `plan`; already follows the §8 shape, no change needed               |
+| Vatti | No DB layer (stateless calculators); add one only via a tracked issue                     |
+
+## 9. Migration-Slice Roadmap (target state)
+
+Slices convert one app (or one shared concern) from app-local to the §1 target
+layout, independently shippable, tests green at each step:
+
+1. **Pangu domain types** — models/constants/util placement per §1-A `domain/` (#151).
+2. **Pangu data-access facades** — core services behind facades (§1-A `data-access/`) (#152).
+3. **Pangu infrastructure adapters** — market adapters behind ports (§1-A `infrastructure/`) (#153).
+4. **Shared libs alignment** — `libs/shared/{ui,util-*,data-access-auth,mocks}` per §1-B (#154).
+
+Each slice is filed as its own issue (sized XS–M, acceptance criteria, tests)
+and linked from #96. Until a slice lands, app-local placement (§7) is the rule
+for that area.

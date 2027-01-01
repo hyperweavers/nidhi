@@ -39,6 +39,7 @@ import { MarketStatus, Status } from './models/market';
 import { CorporateActionService } from './services/core/corporate-action.service';
 import { MarketService } from './services/core/market.service';
 import { SettingsService } from './services/core/settings.service';
+import { StockCodesBackfillService } from './services/core/stock-codes-backfill.service';
 import { WatchListService } from './services/watch-list.service';
 
 @Flowbite()
@@ -68,6 +69,9 @@ export class AppComponent implements OnInit {
   // Instantiated here so corporate-action sync starts with the app.
   private readonly corporateActionService = inject(CorporateActionService);
   private readonly settingsService = inject(SettingsService);
+  private readonly stockCodesBackfillService = inject(
+    StockCodesBackfillService,
+  );
   private readonly watchListService = inject(WatchListService);
   private readonly logger = inject(LOGGER);
 
@@ -156,6 +160,10 @@ export class AppComponent implements OnInit {
     }
 
     this.configureInstallModel();
+
+    this.stockCodesBackfillService
+      .backfillMissingCodes()
+      .catch((error) => this.logger.captureException(error));
 
     this.watchListService
       .ensureDefaultWatchList()
