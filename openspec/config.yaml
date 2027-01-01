@@ -24,7 +24,7 @@ rules:
       record only for cross-app, shared-lib, or new-capability changes.
   tasks:
     - Break work into chunks of at most 2 hours with exact file paths and verification commands.
-    - End with a session handoff: Done / Next / Blockers, updated whenever context may be lost.
+    - "End with a session handoff (Done / Next / Blockers), updated whenever context may be lost."
 
 operations:
   apply:

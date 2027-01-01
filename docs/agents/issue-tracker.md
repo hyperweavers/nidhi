@@ -26,6 +26,14 @@ Infer the repo from `git remote -v` (gh does this automatically in a clone). Fil
 - `queued` means the proposal PR has been merged by the developer and a background agent may start apply. It never means an agent may merge.
 - Wayfinder maps are single issues labelled `wayfinder:map` with child tickets labelled `wayfinder:research` / `wayfinder:prototype` / `wayfinder:grilling` / `wayfinder:task` (see wayfinding operations in the `/wayfinder` skill; used for the expense tracker).
 
+## Project board (single backlog surface)
+
+GitHub Project 6 "Nidhi" (`https://github.com/orgs/hyperweavers/projects/6`, public) is the backlog/priority surface; issues #92–#125 hold the working specs (ungrilled starting points — grill before spec), #28/#29/#149 are also tracked there.
+
+- **Status** mirrors the AI-DLC lifecycle: `Backlog` (idea/needs-grill) → `Ready` (spec-ready) → `In Progress` (queued/background apply) → `In Review` (PR open, awaiting developer) → `Done` (merged + archived). Agents update Status together with labels; never diverge silently.
+- **Priority / Size / Phase** are set at triage/grill (Phase: P0 Foundations → P4 Sync/Tax is the roadmap order).
+- **App** is a label-derived field (values mirror `app/*` labels; not hand-editable). Raw inbox dumps file as `idea` issues, get triaged into the #92–125 working issues, then closed as duplicates pointing at them.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue. **When a skill says "fetch the relevant ticket"**, read it as in **Read an issue** above.

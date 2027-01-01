@@ -13,7 +13,10 @@ in-repo runbook: audit facts, stage gates, and owner-only setup steps.
    this Mac 2026-12-22 (below); must be repeated on the Windows laptop before it runs batches.
 1. **Inbox** — ideas land as GitHub Issues (`idea` label). Developer dumps verbatim;
    agents file, de-duplicate, and apply labels (repo is public: keep dumps free of secrets
-   and personal data).
+   and personal data). Backlog/priority surface of record: **GitHub Project 6 "Nidhi"**
+   (public) — working specs live in issues #92–#125 (ungrilled starting points, grill
+   before spec), board Status mirrors lifecycle, raw dumps (#126–148) closed as
+   duplicates pointing at them. AI-DLC itself tracked as #149.
 2. **Triage + grill** — labels move `needs-grill → spec-ready → queued` (or `deferred` /
    `killed`). Ranked by impact × effort × free-tier feasibility. WIP: 1 active, ≤2 proposal.
    Expense tracker goes through wayfinder decision tickets; no scaffold until cleared.
