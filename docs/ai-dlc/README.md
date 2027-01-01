@@ -18,13 +18,13 @@ loop; this file is the reference behind it.
 
 ## Components
 
-| Piece | Role |
-|---|---|
-| OpenSpec (`openspec/`) | Spec spine: proposal → (specs/design) → tasks → apply → archive |
+| Piece                                                    | Role                                                                                                                                                                                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenSpec (`openspec/`)                                   | Spec spine: proposal → (specs/design) → tasks → apply → archive                                                                                                                                                      |
 | Superpowers plugin (pinned in `.opencode/opencode.json`) | Execution skills: worktrees, subagent-driven development, TDD, verification, finishing a branch. Its planning skills are scoped off where OpenSpec/grill already own planning (see root `AGENTS.md` precedence rule) |
-| Vendored skills (`.opencode/skills/`) | Grill/triage/wayfinder/handoff etc. (Matt Pocock set) + repo skills (Nx, Angular, testing, security) |
-| GitHub Project board | Backlog/priority surface; Status mirrors the lifecycle (see `USAGE.md` diagram) |
-| GitHub Issues | Durable specs and triage record (`gh` CLI) |
+| Vendored skills (`.opencode/skills/`)                    | Grill/triage/wayfinder/handoff etc. (Matt Pocock set) + repo skills (Nx, Angular, testing, security)                                                                                                                 |
+| GitHub Project board                                     | Backlog/priority surface; Status mirrors the lifecycle (see `USAGE.md` diagram)                                                                                                                                      |
+| GitHub Issues                                            | Durable specs and triage record (`gh` CLI)                                                                                                                                                                           |
 
 pstack is not used (Cursor/Claude harness); gstack is deferred. Rationale: plan of
 record is intentionally not committed — see issue history if needed.
@@ -35,3 +35,4 @@ record is intentionally not committed — see issue history if needed.
 - `pnpm install` per checkout/worktree; set `NX_CACHE_DIRECTORY` when running Nx inside a git worktree.
 - Nx Cloud: workspace connects via `nxCloudId` in `nx.json`; authenticate per developer (`nx login`), CI via secret. Never commit tokens.
 - Any `opencode auth login` provider works; route agents only to providers you have authenticated and verified (`opencode models`).
+- Skills: `.opencode/skills/` and `.agents/skills/` are tracked on purpose — committing a skill there shares it with every contributor's agent. Add internal skills under `.opencode/skills/<name>/SKILL.md`; keep upstream/generated skills pinned to known-good versions.

@@ -1,5 +1,1 @@
 blank_issues_enabled: false
-contact_links:
-  - name: AI-DLC usage guide
-    url: https://github.com/hyperweavers/nidhi/blob/main/docs/ai-dlc/USAGE.md
-    about: How this repo uses OpenSpec + agent subagents under human review

@@ -62,6 +62,50 @@ stateDiagram-v2
    and agent disclosures), answer BLOCKED questions if any, merge (or request
    changes), and the change is archived. Agents never merge.
 
+## Board contract
+
+| Status      | Meaning                                          | Who acts          |
+| ----------- | ------------------------------------------------ | ----------------- |
+| Backlog     | Captured/refining; not ready for autonomous work | Human + agent     |
+| Ready       | Approved, agent-ready; safe to pick up           | Agent may pick up |
+| In Progress | Actively being implemented (WIP = 1)             | Agent or human    |
+| In Review   | PR opened and awaiting human review              | Human reviews     |
+| Done        | Merged/accepted                                  | —                 |
+
+Fields: **Priority** (High/Normal/Low by value, risk, dependency), **Size**
+(XS–XL; L/XL must be split before Ready), **Phase** (roadmap ordering).
+The **App** field derives from `app/*` labels.
+
+**Agent-ready = Ready requires:** problem and user value clear; scope and
+non-goals explicit; testable acceptance criteria; privacy/security and
+data-migration impact noted; test/verification plan included; Size XS/S/M
+(or split); no unresolved open questions; no secrets/PII.
+
+## Definition of Done
+
+- [ ] Acceptance criteria met
+- [ ] Relevant checks pass (format/lint/typecheck/tests/build as applicable)
+- [ ] UI changes smoke-tested (mobile/desktop, dark mode) with screenshots
+- [ ] No sensitive data leaks (UI, logs, telemetry, exports)
+- [ ] Docs/spec/issue updated
+- [ ] PR merged and issue closed
+
+## Guardrails
+
+- Human approval for spec, scope changes, merge, and destructive actions. **No auto-merge.**
+- Small slices: one issue/PR at a time; split L/XL before starting.
+- Schema changes require migration, tests, and rollback notes.
+- Manual-review areas: tax calculations, encryption/sync/backup, auth, data
+  deletion, financial report correctness.
+- Do not mark done with failing checks.
+
+## Scheduled runs (optional)
+
+For an always-on machine, prefer scheduled short runs over continuous changes:
+pick the top Ready item, sync, fresh worktree, implement only that issue, run
+checks, open/update the PR, move the board item, stop. Use a dedicated
+workspace/user and least-privilege tokens; keep secrets out of the repo and logs.
+
 ## WIP discipline
 
 One active change, at most two proposals in flight. Review latency — not agent

@@ -2,7 +2,7 @@
 name: Bug Report
 about: Report a bug to help us improve.
 title: '[BUG]: '
-labels: ['bug', 'triage']
+labels: ['bug']
 projects: ['hyperweavers#6']
 assignees: ''
 ---
@@ -14,6 +14,8 @@ Thank you for taking the time to fill out this bug report!
 - [ ] Pangu
 - [ ] Vatti
 - [ ] Palan
+- [ ] Kaasu
+- [ ] Shared/Repo
 
 ## Expected Behavior
 
