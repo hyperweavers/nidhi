@@ -128,6 +128,34 @@ Full lifecycle, audit results, and stage gates: `docs/ai-dlc/README.md`. Binding
 - Free models only, in this preference order: OpenCode free, GitHub Copilot free,
   Gemini free, NVIDIA free, OpenRouter free, Cline free. Unauthed/unverified providers
   are never routed to; default is `opencode/big-pickle` until Stage 0 re-audit.
+- Skill precedence (Superpowers is installed via `.opencode/opencode.json` plugin):
+  this file + OpenSpec own planning. When an OpenSpec change exists
+  (`openspec/changes/<slug>/`), the user invoked an `openspec-*` skill, or the work is
+  idea triage/grill — do **not** load Superpowers `brainstorming`/`writing-plans`;
+  use the OpenSpec proposal/tasks instead (grill skills arrive in AI-DLC Stage 3).
+  Superpowers execution skills still apply during apply: `using-git-worktrees`,
+  `subagent-driven-development`/`executing-plans`, `test-driven-development`,
+  `systematic-debugging`, `verification-before-completion`,
+  `finishing-a-development-branch`. Outside an OpenSpec change, `brainstorming` may
+  fire normally for new creative work.
+
+## Agent skills
+
+Pocock engineering skills are vendored in `.opencode/skills/` (`grill-me`, `grill-with-docs`,
+`domain-modeling`, `triage`, `wayfinder`, `to-spec`, `to-tickets`, `handoff`,
+`diagnosing-bugs`, `research`, `setup-matt-pocock-skills`).
+
+### Issue tracker
+
+GitHub Issues in `hyperweavers/nidhi` (via `gh`); the ideas inbox lives there. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Repo labels mapped to Pocock's five roles (`idea`/`needs-grill`/`spec-ready`/`queued`/`killed`, plus `deferred`, `app/*`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`, created lazily by `domain-modeling`. See `docs/agents/domain.md`.
 
 ## Clarification protocol
 

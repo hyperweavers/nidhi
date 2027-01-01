@@ -27,10 +27,14 @@ in-repo runbook: audit facts, stage gates, and owner-only setup steps.
    developer answers, merges, then the change is archived. Retro updates this file.
 
 Install sequence (stage-gated, report between stages): 1) OpenSpec init + lite config
-(done), 2) Superpowers for OpenCode + trigger-conflict spike, 3) Pocock cherry-pick
-skills (`grill-me`, `grill-with-docs`, `triage`, `wayfinder`, `handoff`, …) into
-`.opencode/skills/`. pstack is not installed (Cursor/Claude only); gstack deferred
-pending OpenCode-host verification. Details and rejected alternatives: plan of record §3–4.
+(done), 2) Superpowers for OpenCode + trigger-conflict spike (done: pinned `#v7.1.0`
+as a project plugin in `.opencode/opencode.json`; precedence rule in root `AGENTS.md`
+suppresses `brainstorming`/`writing-plans` under OpenSpec/triage work — spiked
+2026-12-22, `openspec-apply-change` was selected and brainstorming did not fire),
+3) Pocock cherry-pick skills (done: 12 skills in `.opencode/skills/`; setup decisions
+in `docs/agents/` — GitHub tracker, mapped triage labels, single-context glossary). pstack is not installed (Cursor/Claude only);
+gstack deferred pending OpenCode-host verification. Details and rejected alternatives:
+plan of record §3–4.
 
 ## Stage 0 audit (Mac, 2026-12-22)
 

@@ -49,6 +49,7 @@
       }
     }
   },
+  "plugins": ["superpowers@git+https://github.com/obra/superpowers.git#v7.1.0"],
   "skills": {
     "paths": [".opencode/skills"]
   },
