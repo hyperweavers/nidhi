@@ -9,6 +9,10 @@ Developer/agent workflow rules live in the workspace-root [`AGENTS.md`](../AGENT
 - Module boundaries: enforced by `@nx/enforce-module-boundaries`. Path aliases `@nidhi/shared-logger`, `@nidhi/shared-sentry` map to `libs/`.
 - Scaffolding: use the `nx-generate` skill (and `link-workspace-packages` after creating workspace packages); navigate the project graph via the `nx-workspace` skill / Nx MCP tools. Check `node_modules/@nx/<plugin>/PLUGIN.md` for plugin specifics; never guess CLI flags.
 
+## Dexie
+
+- Schema versions live in `apps/<app>/src/app/db/dexie.version.ts` (applied by `AppDB`); shipped versions are immutable — append `version(n + 1)` with pure local `upgrade()` transforms. No network in migrations; backfills live in core services. Full conventions: `docs/architecture.md` §8.
+
 ## Angular conventions (summary — details in root AGENTS.md / DESIGN.md)
 
 - Standalone components only (no `NgModule`), `ChangeDetectionStrategy.OnPush`, `inject()` DI, `@UntilDestroy` for RxJS lifecycles.
