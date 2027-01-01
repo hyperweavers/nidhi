@@ -116,7 +116,8 @@ proceeds without one. Scaffold the plan by hand under
 
 ## AI-DLC (supervised background work)
 
-Full lifecycle, audit results, and stage gates: `docs/ai-dlc/README.md`. Binding rules:
+Full lifecycle, audit results, and stage gates: `docs/ai-dlc/README.md`; how to drive the
+loop day to day: `docs/ai-dlc/USAGE.md`. Binding rules:
 
 - Ideas enter only via the GitHub Issues inbox (labels `idea`, `needs-grill`,
   `spec-ready`, `queued`, `deferred`, `killed`, `app/*`); triage/grill before any proposal.

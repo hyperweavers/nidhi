@@ -4,6 +4,9 @@ One solo developer, 1–2 irregular hours/day, free models only. Agents capture,
 spec, and implement in background (Mac and/or mirrored Windows laptop); the developer
 supervises asynchronously and is the only one who merges.
 
+**Start here:** [`USAGE.md`](./USAGE.md) — how to drive the loop day to day. This README
+is the runbook behind it: audit facts, stage gates, and owner-only setup steps.
+
 Plan of record: `~/.opencode/plan/nidhi-ai-dlc-plan.md` (outside repo). This file is the
 in-repo runbook: audit facts, stage gates, and owner-only setup steps.
 
