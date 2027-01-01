@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Reviews code for Angular conventions, Nx module boundaries, Tailwind patterns, test coverage, and overall code quality.
 mode: subagent
-model: big-pickle/model
+model: opencode/big-pickle
 permission:
   edit: deny
   bash: allow

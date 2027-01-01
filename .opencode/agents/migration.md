@@ -2,7 +2,7 @@
 name: migration
 description: Executes Nx migrate, Angular update, pnpm/npm-check-updates, and Sentry CLI tasks safely and incrementally.
 mode: subagent
-model: big-pickle/model
+model: opencode/big-pickle
 permission:
   edit: allow
   bash: allow

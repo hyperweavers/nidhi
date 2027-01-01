@@ -2,7 +2,7 @@
 name: unit-test
 description: Writes and updates Jest unit tests for Angular standalone components, services, and pipes using jest-preset-angular and project mocking patterns.
 mode: subagent
-model: big-pickle/model
+model: opencode/big-pickle
 permission:
   edit: allow
   bash: ask

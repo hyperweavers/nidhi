@@ -99,20 +99,53 @@ Full matrix (T3 only): desktop `1440x900` + mobile `390x844`, each in light and 
 - Tips: viewport screenshots if full-page capture hangs; close the PWA install banner
   for clean shots; if the renderer wedges, close the tab and open a fresh one.
 
-## Plans (OpenSpec lite)
+## Plans (OpenSpec)
 
 Non-trivial work (3+ files, new behavior, shared conventions) needs an approved
-plan before code. Trivial work (typo fixes, single-file tweaks, doc edits)
-proceeds without one. Scaffold the plan by hand under
-`openspec/changes/<slug>/` (no CLI dependency; this replaces any ad-hoc
-`docs/plans/` convention):
+OpenSpec proposal before code (`openspec/changes/<slug>/` via the `openspec-*`
+skills; lite by default — `proposal.md` + `tasks.md` — with `design.md`/`specs/`
+deltas only for complex changes or new capabilities). Trivial work (typo fixes,
+single-file tweaks, doc edits) proceeds without one. Wait for approval before
+implementing; archive the change after merge.
 
-- Default artifacts: `proposal.md` (goal, constraints, approach, verification
-  tier, batched open questions) + `tasks.md` (implementation checklist plus a
-  session handoff: Done / Next / Blockers, updated whenever context may be lost).
-- Add `design.md` and `specs/` deltas only for complex changes or new capabilities.
-- Wait for approval before implementing; archive the folder to
-  `openspec/changes/archive/` on merge.
+## AI-DLC (agent-assisted workflow)
+
+How to drive the loop: `docs/ai-dlc/USAGE.md`. Reference: `docs/ai-dlc/README.md`.
+Binding rules:
+
+- Ideas enter via GitHub Issues (category labels `bug`/`enhancement` + `app/*`);
+  triage/grill before any proposal. Workflow state lives on the project board.
+- WIP limits: 1 active change, at most 2 in proposal. One worktree/branch per change.
+- Agents never merge and never push to `main` — PR only, with T1/T2 evidence attached.
+  (Branch protection on `main` requires PR + the `Format, Lint, Build & Test` check.)
+- Subagent runs stop and park (handoff: Done / Next / Blockers + BLOCKED questions)
+  on ambiguity, repeated gate failures, or rate-limit hits — never guess past a blocker.
+- Route agents only to authenticated, verified providers (`opencode models`); park
+  on rate limits instead of switching providers silently.
+- Skill precedence (Superpowers is installed via `.opencode/opencode.json` plugin):
+  this file + OpenSpec own planning. When an OpenSpec change exists
+  (`openspec/changes/<slug>/`), the user invoked an `openspec-*` skill, or the work is
+  idea triage/grill — do **not** load Superpowers `brainstorming`/`writing-plans`;
+  use the OpenSpec proposal/tasks (and grill skills) instead.
+  Superpowers execution skills still apply during apply: `using-git-worktrees`,
+  `subagent-driven-development`/`executing-plans`, `test-driven-development`,
+  `systematic-debugging`, `verification-before-completion`,
+  `finishing-a-development-branch`. Outside an OpenSpec change, `brainstorming` may
+  fire normally for new creative work.
+
+## Agent skills
+
+Pocock engineering skills are vendored in `.opencode/skills/` (`grill-me`, `grill-with-docs`,
+`domain-modeling`, `triage`, `wayfinder`, `to-spec`, `to-tickets`, `handoff`,
+`diagnosing-bugs`, `research`, `setup-matt-pocock-skills`).
+
+### Issue tracker
+
+GitHub Issues in this repo (via `gh`); the ideas inbox and backlog live there and on the org project board. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`, created lazily by `domain-modeling`. See `docs/agents/domain.md`.
 
 ## Clarification protocol
 

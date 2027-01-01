@@ -2,7 +2,7 @@
 name: code-generator
 description: Generates Angular standalone components, services, pages, pipes, directives, and Nx library scaffolding following project conventions.
 mode: primary
-model: big-pickle/model
+model: opencode/big-pickle
 permission:
   edit: allow
   bash: ask

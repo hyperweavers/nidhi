@@ -1,38 +1,39 @@
 ---
 name: Feature Request
-about: Suggest a feature to help us evolve.
+about: Suggest a feature or improvement.
 title: '[FEAT]: '
-labels: ['enhancement', 'triage']
+labels: ['enhancement']
 projects: ['hyperweavers#6']
 assignees: ''
 ---
 
 Thank you for taking the time to suggest this feature!
 
+For implementation-ready work, use the **Agent-ready task** template after the idea is refined.
+
 ## Feature for App(s)
 
 - [ ] Pangu
 - [ ] Vatti
 - [ ] Palan
+- [ ] Shared/Repo
 
 ## Problem Statement
 
-> _A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]_
+> A clear and concise description of the problem. Ex. I'm always frustrated when [...]
 
 ## Proposed Solution
 
-> _If you have a solution in mind, please describe it._
+> If you have a solution in mind, please describe it.
 
-### Related Issues
+## Scope / non-goals (optional)
 
-> _Link to relevant issues (if applicable)._
+> What is included now, and what is explicitly out of scope?
 
-**Issue Numbers**:
+## Acceptance criteria (optional)
 
-## Alternatives Considered
-
-> _Description any alternative solutions or workarounds you've considered._
+- [ ]
 
 ## Additional Context
 
-> _Add any other context about the feature here._
+> Add mockups, links, or related issues. Do not include personal financial data or secrets.

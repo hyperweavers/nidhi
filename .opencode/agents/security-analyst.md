@@ -2,7 +2,7 @@
 name: security-analyst
 description: Audits code for XSS, insecure IndexedDB usage, PWA service worker issues, Sentry PII leakage, and dependency vulnerabilities.
 mode: subagent
-model: big-pickle/model
+model: opencode/big-pickle
 permission:
   edit: deny
   bash: allow
