@@ -2,19 +2,13 @@ schema: spec-driven
 skillsScope: project
 
 context: |
-  Nidhi: Nx monorepo (pnpm, Angular 22) of public, privacy-focused personal-finance PWAs.
-  Apps: pangu (stock portfolios, Indian markets), vatti (financial calculators),
-  palan (ESPP, US markets), plus a planned 4th public app, expense tracker
-  (name/slug decided by wayfinder in docs/ai-dlc/README.md stages; not scaffolded yet).
-  Shared libs: @nidhi/shared-logger, @nidhi/shared-sentry.
+  Nidhi: Nx monorepo (pnpm) of public, privacy-focused personal-finance PWAs.
+  Apps live under apps/ (see root AGENTS.md for the current list); shared code under libs/.
   DESIGN.md (workspace root) is the source of truth for UI. Angular/Nx conventions:
   AGENTS.md and .opencode/AGENTS.md (standalone, OnPush, inject(), T1/T2/T3 verification tiers).
-  AI-DLC (docs/ai-dlc/README.md): ideas enter via GitHub Issues inbox + triage labels first;
-  no idea goes straight to a proposal. WIP limits: 1 active change, at most 2 in proposal.
-  Agents never merge: PR-only, merging to main is always the developer's click.
-  Free models only, preference order: OpenCode free, GitHub Copilot free, Gemini free,
-  NVIDIA free, OpenRouter free, Cline free. Until a provider is authed and verified in
-  `opencode models`, agents stay on opencode/big-pickle.
+  AI-DLC (docs/ai-dlc/USAGE.md): ideas enter via GitHub Issues first; grill before spec.
+  WIP limits: 1 active change, at most 2 in proposal. Agents never merge: PR-only,
+  merging to main is always a human reviewer's click.
 
 rules:
   proposal:
@@ -35,4 +29,4 @@ operations:
       - Open a PR with evidence (commands, results, screenshots); never merge to main.
   archive:
     guidance:
-      - Archive only after the developer merged the implementation PR; summarize the outcome.
+      - Archive only after a human merged the implementation PR; summarize the outcome.

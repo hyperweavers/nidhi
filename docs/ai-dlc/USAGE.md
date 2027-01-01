@@ -1,66 +1,72 @@
 # AI-DLC usage guide
 
-How a solo developer (1–2 irregular hours/day, free models only) runs this workspace:
-you think and approve; agents capture, grill, spec, implement in background, and open
-PRs. You are the only one who merges. Full lifecycle + audit facts: `README.md` in this
-folder. Binding rules: root `AGENTS.md` (§ AI-DLC, § Agent skills).
+How to drive the AI-assisted workflow in this repo, whether you are the maintainer
+or a contributor. Agents capture, grill, spec, and implement in worktrees; a human
+reviews and merges. Reference behind this guide: `README.md` in this folder and root
+`AGENTS.md` (binding rules).
 
-## The loop at a glance
+## The loop
 
+```mermaid
+flowchart LR
+  A["Dump ideas<br/>(chat or new issue)"] --> B["Inbox issue<br/>(enhancement + app/*)"]
+  B --> C{"Fuzzy or scoped?"}
+  C -->|"fuzzy"| D["openspec-explore<br/>(widen)"]
+  C -->|"scoped issue"| E["grill-with-docs<br/>(narrow, glossary/ADRs)"]
+  D --> E
+  E --> F["OpenSpec proposal + tasks<br/>(openspec/changes/&lt;slug&gt;)"]
+  F --> G{"Human approves<br/>proposal PR"}
+  G -->|"merge"| H["Subagent applies<br/>in worktree (TDD, T1/T2)"]
+  G -->|"changes"| F
+  H --> I["Implementation PR<br/>with evidence"]
+  I --> J{"Human review"}
+  J -->|"merge"| K["Archive change<br/>(openspec-archive)"]
+  J -->|"changes"| H
+  H -.->|"ambiguous / rate-limited /<br/>repeated failure"| L["Park: handoff doc<br/>+ BLOCKED questions"]
+  L -.-> J
 ```
-dump ideas ─► inbox issues ─► triage/grill ─► OpenSpec proposal ─► your approval (merge proposal PR)
-                                                              │
-        your review + merge ◄── PR with evidence ◄── background apply (worktree, PR-only)
+
+## Board and labels stay in sync
+
+Project board Status mirrors the lifecycle; labels carry category only
+(`bug` / `enhancement` + `app/*`). State lives on the board, never in label
+vocabulary — if the two ever disagree, the PR list and issue timeline are truth.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Backlog: new issue
+  Backlog --> Ready: grilled, spec-ready
+  Ready --> InProgress: proposal merged,<br/>apply starts
+  InProgress --> InReview: implementation PR open
+  InReview --> Done: human merged<br/>+ change archived
+  InReview --> InProgress: changes requested
+  Done --> [*]
 ```
 
-Stage names below match `README.md` Stages 0–5.
+## Step by step
 
-## 1. You dump, the agent files (Stage 1 — inbox)
+1. **Dump.** Type ideas verbatim (chat or a new issue) — fragments are fine.
+   Agents file issues, de-duplicate, and apply labels. The repo is public:
+   never paste secrets, tokens, or personal financial data.
+2. **Frame or grill.** Fuzzy idea → `openspec-explore` (widen, no writes).
+   Scoped issue → `grill-with-docs` (narrow; builds `GLOSSARY.md` / `docs/adr/`
+   as decisions land). Never run both in one session.
+3. **Spec.** Agent drafts `openspec/changes/<slug>/proposal.md` + `tasks.md`,
+   pushes, and opens a **proposal PR**. You merge it — that is the approval gate.
+4. **Apply.** A subagent implements in an isolated worktree/branch, sequentially,
+   TDD-first, T1 always and T2 before PR. On ambiguity or repeated failures it
+   parks with a handoff instead of guessing.
+5. **Review.** You read the evidence digest, answer BLOCKED questions if any,
+   merge (or request changes), and the change is archived. Agents never merge.
 
-- Type ideas verbatim in chat — fragments, any order, no structuring. Structuring is the agent's job.
-- Agent files each as a GitHub issue (`idea` + `app/*` labels), de-duplicates, and closes raw dumps as duplicates pointing at the working issue once one exists.
-- Repo is **public**: never paste secrets, tokens, or personal financial data into dumps.
+## WIP discipline
 
-## 2. Triage and grill (Stage 2 — attended, your scarce hour)
+One active change, at most two proposals in flight. Review latency — not agent
+speed — is the system bottleneck; when PRs pile up, start less, finish more.
 
-- Start from the board: [Project 6 "Nidhi"](https://github.com/orgs/hyperweavers/projects/6) (public). Issues #92–#125 are ungrilled starting points — grill before spec, never treat them as final.
-- **Fuzzy idea?** Use `openspec-explore` (widen: find the problem). **Scoped issue?** Use `grill-with-docs` (narrow: exhaust the decision tree, glossary/ADRs inline). Never run both in one session — that's duplicate interviewing.
-- Labels move `idea → needs-grill → spec-ready`; board Status mirrors them (`Backlog → Ready`). See `docs/agents/triage-labels.md`.
-- WIP discipline: **1 active change, ≤2 in proposal.** If the board shows more, stop starting and finish something.
+## Providers and environments
 
-## 3. Spec (Stage 3 — OpenSpec, your approval gate)
-
-- Agent drafts `openspec/changes/<slug>/proposal.md` + `tasks.md` (lite by default; specs/design/ADR only for cross-app, shared-lib, or new-capability work).
-- Agent commits on `ai-dlc` (or the change branch), pushes, opens a **proposal PR**. Nothing merges without you.
-- **You read the proposal and merge the PR** — this 10-minute gate is the cheapest place to kill a wrong spec. Implementation may only start after this merge.
-
-## 4. Background execution (Stage 4 — agent works, you supervise)
-
-- One worktree/branch per change; sequential tasks; TDD (Jest); T1 always, T2 before PR (root `AGENTS.md` verification tiers).
-- Agent stops and parks (handoff: Done / Next / Blockers + BLOCKED questions) on ambiguity, repeated failures, or free-tier rate limits — **never guesses past a blocker**. Resume from the handoff doc alone.
-- Free models only, preference order: OpenCode free → Copilot free → Gemini free → NVIDIA free → OpenRouter free → Cline free. Unauthed providers are never routed to; default `opencode/big-pickle`.
-- Agent opens the implementation PR with evidence (commands, results, screenshots) and sets board Status → `In Review`. **Agents never merge, never push `main`** — branch protection enforces it.
-
-## 5. You review and merge (Stage 5 — async)
-
-1. Read the digest/PR: evidence, blocked questions, limits hit.
-2. Approve / request changes / merge (**your click only**).
-3. After merge: agent archives the OpenSpec change; #96-style "proving" issues close only when their pattern was actually exercised.
-
-## Quick reference
-
-| You type / do | What happens |
-|---|---|
-| Dump ideas in chat | Agent files inbox issues, dedupes, ranks |
-| "grill #92" / `/grill-with-docs` | Decision-tree interview → glossary/ADRs as you decide |
-| "explore X" / `/openspec-explore` | Fuzzy framing session, no writes |
-| Approve a grill outcome | Agent drafts OpenSpec proposal + tasks |
-| Merge proposal PR | Background apply unlocked (worktree, sequential, parked-on-blocker) |
-| Review implementation PR | You merge; agent archives change |
-
-## Failure modes worth knowing
-
-- **Review latency is the bottleneck**, not implementation speed. If PRs pile up unreviewed, the fix is fewer starts (WIP limits), not faster agents.
-- **Free-tier limits reset at unknown hours** — expect parks; they're handled, not emergencies.
-- **Old laptop host:** one worktree per task, handoff written before risky steps, concurrency 1. Git branches/PRs are the only Mac↔Windows sync — never a shared working tree.
-- **Stale board?** Recovery truth is labels + PRs (`gh issue list --label queued`, open PR list), not board pixels. Agents must keep both in sync; flag divergence instead of silently picking one.
+Any OpenCode-authenticated provider may be used; agents route only to verified
+providers and park on rate limits. Work happens in git worktrees on whatever
+machine a contributor chooses; branches/PRs are the only sync mechanism — never
+a shared working tree.
