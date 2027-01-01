@@ -45,7 +45,8 @@ stateDiagram-v2
 
 ## Step by step
 
-1. **Dump.** Type ideas verbatim (chat or a new issue) — fragments are fine.
+1. **Dump.** Type ideas verbatim (chat or a new issue — templates in
+   `.github/ISSUE_TEMPLATE/` make them agent-ready) — fragments are fine.
    Agents file issues, de-duplicate, and apply labels. The repo is public:
    never paste secrets, tokens, or personal financial data.
 2. **Frame or grill.** Fuzzy idea → `openspec-explore` (widen, no writes).
@@ -56,8 +57,10 @@ stateDiagram-v2
 4. **Apply.** A subagent implements in an isolated worktree/branch, sequentially,
    TDD-first, T1 always and T2 before PR. On ambiguity or repeated failures it
    parks with a handoff instead of guessing.
-5. **Review.** You read the evidence digest, answer BLOCKED questions if any,
-   merge (or request changes), and the change is archived. Agents never merge.
+5. **Review.** You read the evidence digest (PR template in
+   `.github/pull_request_template.md` requires build/test output, risk notes,
+   and agent disclosures), answer BLOCKED questions if any, merge (or request
+   changes), and the change is archived. Agents never merge.
 
 ## WIP discipline
 

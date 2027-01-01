@@ -1,64 +1,43 @@
-Thank you for taking the time to submit this pull request!
-
-> _Provide a succinct and descriptive title for the pull request, e.g., "Improve caching mechanism for API calls"_
-
 ## Summary
 
-> _Provide a summary of the proposed change(s)._
+<!-- What changed and why, in 2-4 sentences. Link the issue(s): Closes #… / Refs #… -->
 
-## Affected App(s)
+## Change type
 
-- [ ] Pangu
-- [ ] Vatti
-- [ ] Palan
-
-## Affected Lib(s)
-
-- [ ] shared-http
-- [ ] shared-logger
-- [ ] shared-sentry
-- [ ] shared-toast
-
-## Change Type
-
-> _Please try to limit your pull request to one type, submit multiple pull requests if needed._
-
-What kind of change does this PR introduce?
-
+- [ ] Feature
 - [ ] Bug fix
-- [ ] New feature
-- [ ] UI/UX improvement
-- [ ] Performance improvement
-- [ ] Refactoring (no functional changes)
-- [ ] Testing related changes
-- [ ] Build/CI related changes
-- [ ] Other (_please describe_):
+- [ ] Refactor (no behavior change)
+- [ ] Docs / chore
+- [ ] OpenSpec proposal (docs only — implementation follows after merge)
 
-## Current Behavior
+## OpenSpec
 
-> _Description of the current behavior that you are modifying._
+<!-- openspec/changes/<slug>/ — proposal-only PRs check the first box only. -->
 
-### Related Issues
+- [ ] Proposal only (no code changes)
+- [ ] Implements the approved proposal in `openspec/changes/<slug>/`
+- [ ] Archive pending (merge this PR first, archive after)
 
-> _Link to relevant issues (if applicable)._
+## Evidence (required — claims without output are not done)
 
-**Issue Number**:
+<!-- Paste the actual command output, trimmed. Local CPU is cheap; paste only the tail. -->
 
-## New Behavior
+- Build: `pnpm nx build <app>` — …
+- Tests: `pnpm nx test <app>` — …
+- Lint/format/typecheck (when applicable): …
+- Visual smoke (UI changes): screenshot path in `tmp/` + 0 console errors — …
 
-> _Description of the new behavior that you are introducing._
+## Risk & rollback
 
-## Checklist
+<!-- Blast radius: apps/data touched, migrations, Dexie schema version changes. How is this undone? -->
 
-- [ ] I have read the [guidelines for contributing](https://github.com/hyperweavers/nidhi/blob/main/CONTRIBUTING.md) to this project.
-- [ ] My code adheres to the coding and style guidelines of the project.
-- [ ] I have performed a self-review of my own code.
-- [ ] I have commented my code, particularly in hard-to-understand areas.
-- [ ] I have added/updated tests to cover my changes.
+## Reviewer checklist
 
-## Breaking Change
+- [ ] Acceptance criteria from the linked issue are all checked or explicitly deferred
+- [ ] No secrets, tokens, or personal data in the diff, screenshots, or logs
+- [ ] Conventions followed (AGENTS.md / docs/architecture.md / DESIGN.md)
+- [ ] CI `Format, Lint, Build & Test` green
 
-Does this PR introduce a change that would cause existing functionality to not work as expected?
+## Agent notes
 
-- [ ] Yes
-- [ ] No
+<!-- If an agent produced this: model/provider used, parks/assumptions made, BLOCKED questions resolved. Humans delete this section. -->
