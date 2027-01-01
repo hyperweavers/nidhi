@@ -51,7 +51,7 @@ Three privacy-focused open-source personal finance PWAs:
 - For navigating/exploring the workspace, invoke the `nx-workspace` skill first — it has patterns for querying projects, targets, and dependencies
 - When running tasks (build, lint, test, e2e, etc.), always prefer running through `nx` (`nx run`, `nx run-many`, `nx affected`) instead of underlying tooling directly
 - Prefix nx commands with `pnpm`: `pnpm nx build`
-- The workspace is connected to Nx Cloud (see `nx.json` for access token) — CI self-healing and the `/monitor-ci` command depend on it
+- Nx Cloud in CI runs via the `NX_CLOUD_ACCESS_TOKEN_READ_ONLY` secret (`.github/workflows/ci.yml`); locally it is **not** connected — no token/config in `nx.json` (audited 2026-12-22, `docs/ai-dlc/README.md`). Local connect is pending an owner token from the Nx Cloud console
 - You have access to the Nx MCP server and its tools — use them to inspect workspace configuration and project graph
 - For Nx plugin best practices, check `node_modules/@nx/<plugin>/PLUGIN.md`
 - Never guess CLI flags — check `--help` or the `nx_docs` skill first

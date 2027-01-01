@@ -114,6 +114,21 @@ proceeds without one. Scaffold the plan by hand under
 - Wait for approval before implementing; archive the folder to
   `openspec/changes/archive/` on merge.
 
+## AI-DLC (supervised background work)
+
+Full lifecycle, audit results, and stage gates: `docs/ai-dlc/README.md`. Binding rules:
+
+- Ideas enter only via the GitHub Issues inbox (labels `idea`, `needs-grill`,
+  `spec-ready`, `queued`, `deferred`, `killed`, `app/*`); triage/grill before any proposal.
+- WIP limits: 1 active change, at most 2 in proposal. One worktree/branch per change.
+- Agents never merge and never push to `main` — PR only, with T1/T2 evidence attached.
+  (Branch protection on `main` requires PR + the `Format, Lint, Build & Test` check.)
+- Background runs stop and park (handoff: Done / Next / Blockers + BLOCKED questions)
+  on ambiguity, repeated gate failures, or rate-limit hits — never guess past a blocker.
+- Free models only, in this preference order: OpenCode free, GitHub Copilot free,
+  Gemini free, NVIDIA free, OpenRouter free, Cline free. Unauthed/unverified providers
+  are never routed to; default is `opencode/big-pickle` until Stage 0 re-audit.
+
 ## Clarification protocol
 
 - Batch unknowns into one question round at plan stage; never guess on scope or

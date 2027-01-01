@@ -4,7 +4,7 @@
   "instructions": ["AGENTS.md"],
   "agent": {
     "code-generator": {
-      "model": "big-pickle/model",
+      "model": "opencode/big-pickle",
       "mode": "primary",
       "description": "Generates Angular standalone components, services, pages, pipes, directives, and Nx library scaffolding following project conventions.",
       "permission": {
@@ -13,7 +13,7 @@
       }
     },
     "unit-test": {
-      "model": "big-pickle/model",
+      "model": "opencode/big-pickle",
       "mode": "subagent",
       "description": "Writes and updates Jest unit tests for Angular standalone components, services, and pipes using jest-preset-angular and project mocking patterns.",
       "permission": {
@@ -22,7 +22,7 @@
       }
     },
     "code-reviewer": {
-      "model": "big-pickle/model",
+      "model": "opencode/big-pickle",
       "mode": "subagent",
       "description": "Reviews code for Angular conventions, Nx module boundaries, Tailwind patterns, test coverage, and overall code quality.",
       "permission": {
@@ -31,7 +31,7 @@
       }
     },
     "security-analyst": {
-      "model": "big-pickle/model",
+      "model": "opencode/big-pickle",
       "mode": "subagent",
       "description": "Audits code for XSS, insecure IndexedDB usage, PWA service worker issues, Sentry PII leakage, and dependency vulnerabilities.",
       "permission": {
@@ -40,7 +40,7 @@
       }
     },
     "migration": {
-      "model": "big-pickle/model",
+      "model": "opencode/big-pickle",
       "mode": "subagent",
       "description": "Executes Nx migrate, Angular update, npm-check-updates, and Sentry CLI tasks safely and incrementally.",
       "permission": {

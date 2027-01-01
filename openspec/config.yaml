@@ -1,0 +1,38 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Nidhi: Nx monorepo (pnpm, Angular 22) of public, privacy-focused personal-finance PWAs.
+  Apps: pangu (stock portfolios, Indian markets), vatti (financial calculators),
+  palan (ESPP, US markets), plus a planned 4th public app, expense tracker
+  (name/slug decided by wayfinder in docs/ai-dlc/README.md stages; not scaffolded yet).
+  Shared libs: @nidhi/shared-logger, @nidhi/shared-sentry.
+  DESIGN.md (workspace root) is the source of truth for UI. Angular/Nx conventions:
+  AGENTS.md and .opencode/AGENTS.md (standalone, OnPush, inject(), T1/T2/T3 verification tiers).
+  AI-DLC (docs/ai-dlc/README.md): ideas enter via GitHub Issues inbox + triage labels first;
+  no idea goes straight to a proposal. WIP limits: 1 active change, at most 2 in proposal.
+  Agents never merge: PR-only, merging to main is always the developer's click.
+  Free models only, preference order: OpenCode free, GitHub Copilot free, Gemini free,
+  NVIDIA free, OpenRouter free, Cline free. Until a provider is authed and verified in
+  `opencode models`, agents stay on opencode/big-pickle.
+
+rules:
+  proposal:
+    - State goal, constraints, approach, verification tier, originating GitHub Issue, and out of scope.
+    - Batch every unknown into open questions; never guess on scope or behavior.
+    - Lite by default (proposal.md + tasks.md). Add specs/ delta, design.md, and an ADR
+      record only for cross-app, shared-lib, or new-capability changes.
+  tasks:
+    - Break work into chunks of at most 2 hours with exact file paths and verification commands.
+    - End with a session handoff: Done / Next / Blockers, updated whenever context may be lost.
+
+operations:
+  apply:
+    guidance:
+      - Work in an isolated worktree/branch per change; T1 verification always, T2 before PR.
+      - Park and stop on ambiguity, repeated gate failures, or rate limits; write BLOCKED
+        questions into the handoff instead of guessing.
+      - Open a PR with evidence (commands, results, screenshots); never merge to main.
+  archive:
+    guidance:
+      - Archive only after the developer merged the implementation PR; summarize the outcome.
