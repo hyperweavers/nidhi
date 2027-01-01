@@ -14,7 +14,6 @@ Thank you for taking the time to fill out this bug report!
 - [ ] Pangu
 - [ ] Vatti
 - [ ] Palan
-- [ ] Kaasu
 - [ ] Shared/Repo
 
 ## Expected Behavior

@@ -14,7 +14,6 @@ Use this template when an issue is ready to be implemented. Keep it small, expli
 - [ ] Pangu
 - [ ] Vatti
 - [ ] Palan
-- [ ] Kaasu
 - [ ] Shared/Repo
 
 ## Problem

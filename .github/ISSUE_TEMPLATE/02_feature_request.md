@@ -16,7 +16,6 @@ For implementation-ready work, use the **Agent-ready task** template after the i
 - [ ] Pangu
 - [ ] Vatti
 - [ ] Palan
-- [ ] Kaasu
 - [ ] Shared/Repo
 
 ## Problem Statement
